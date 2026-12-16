@@ -17,7 +17,9 @@ function horaCurta(h){const m=String(h||"").match(/(\d{1,2})(?::(\d{2}))?\s*([Aa
 const CX=["S","M","L","XL","Wardrobe","Cx"];
 function caixasTxt(c){return Object.entries(c||{}).filter(([,n])=>+n>0).map(([k,n])=>k+":"+n).join(", ")}
 function cxTot(c){return Object.values(c||{}).reduce((a,n)=>a+(+n||0),0)}
-function cxLabel(c){const e=Object.entries(c||{}).filter(([,n])=>+n>0);if(!e.length)return "";const t=cxTot(c);if(e.length===1&&e[0][0]!=="Cx")return `${t} caixas ${e[0][0]}`;return `${t} caixas`+(e.length>1?` (${e.map(([k,n])=>k+":"+n).join(", ")})`:"")}
+const CXN={S:"Small",M:"Medium",L:"Large",XL:"XL",Wardrobe:"Wardrobe",Cx:"caixas"};
+function cxLista(c){return Object.entries(c||{}).filter(([,n])=>+n>0).sort((a,b)=>"SMLXLWardrobeCx".indexOf(a[0])-"SMLXLWardrobeCx".indexOf(b[0])).map(([k,n])=>[+n,CXN[k]||k])}
+function cxLabel(c){return cxLista(c).map(([n,k])=>n+" "+k).join(" + ")}
 function qtd(j){const a=[];if(+j.bins>0)a.push(j.bins+" bins");const c=cxLabel(j.caixas);if(c)a.push(c);return a.join(" + ")||"—"}
 function foraHora(j){const m=mins(j.hora);return (j.tipo==="D"&&m!==480)||(j.tipo==="P"&&m!==720)}
 function nm(j){const f=String(j.nome).split(" ")[0];return S.jobs.filter(o=>String(o.nome).split(" ")[0]===f).length>1?j.nome:f}
@@ -189,11 +191,10 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
   const txt=(t,sz,c,w,xx,yy,al)=>ops.push(()=>{x.fillStyle=c;x.font=`${w} ${sz}px ${FN}`;x.textAlign=al||"left";x.fillText(t,xx,yy);x.textAlign="left"});
   y+=F(70);txt(`${dia}, ${dt.txt}`,F(74),"#111",800,X,y);y+=F(42);txt("Crew #019 · Piece of Cake",F(34),"#666",600,X,y);y+=F(30);
   /* totais: dois blocos */
-  const temCx=cxTot(t.ec)+cxTot(t.rc)>0,bh=F(150)+(temCx?F(96):0),bw=(PW-F(20))/2,ty=y;
-  ops.push(()=>{for(const [k,c,l,v,cx] of [[0,D,"ENTREGAR",t.eb,t.ec],[1,P,"RECOLHER",t.rb,t.rc]]){const bx=X+k*(bw+F(20));rr(x,c,bx,ty,bw,bh,F(18));x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.fillText(l,bx+F(24),ty+F(44));
-    const big=(n,u,yy)=>{x.font=`800 ${F(72)}px ${FN}`;x.fillText(String(n),bx+F(24),yy);const nw=x.measureText(String(n)).width;x.font=`700 ${F(36)}px ${FN}`;x.fillText(" "+u,bx+F(24)+nw,yy);return nw};
-    big(v,"bins",ty+F(122));
-    if(temCx){const ct=cxTot(cx);const nw=big(ct,"caixas",ty+F(212));const det=caixasTxt(cx);if(ct&&det){x.font=`700 ${F(36)}px ${FN}`;const uw=x.measureText(" caixas").width;x.font=`700 ${F(26)}px ${FN}`;const dt2=Object.keys(cx).length===1?Object.keys(cx)[0]:det;x.fillText(dt2,bx+F(24)+nw+uw+F(12),ty+F(212))}}}});
+  const ecl=cxLista(t.ec),bh=F(150)+ecl.length*F(88),bw=(PW-F(20))/2,ty=y;
+  ops.push(()=>{for(const [k,c,l,v,cl] of [[0,D,"ENTREGAR",t.eb,ecl],[1,P,"RECOLHER",t.rb,[]]]){const bx=X+k*(bw+F(20));rr(x,c,bx,ty,bw,bh,F(18));x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.fillText(l,bx+F(24),ty+F(44));
+    const big=(n,u,yy)=>{x.font=`800 ${F(72)}px ${FN}`;x.fillText(String(n),bx+F(24),yy);const nw=x.measureText(String(n)).width;x.font=`800 ${F(40)}px ${FN}`;x.fillText(" "+u,bx+F(24)+nw,yy)};
+    big(v,"bins",ty+F(122));cl.forEach(([n,u],q)=>big(n,u,ty+F(122)+(q+1)*F(88)))}});
   y+=bh+F(26);
   const rows=[];const lista=(tit,c,arr)=>{if(!arr.length)return;y+=F(68);txt(tit,F(46),c,800,X,y);y+=F(10);
    for(const o of arr){y+=F(68);rows.push({i:o.i,b:{x:X,y:y-F(50),w:PW,h:F(64)}});const yy=y,q=qtd(o.j)+(foraHora(o.j)?" · "+horaCurta(o.j.hora):"");
@@ -214,20 +215,12 @@ async function mostrarMapa(){fecharPop();if(!S.jobs.length){$("mapv").hidden=fal
  const old=$("mimg").src;$("mimg").src=URL.createObjectURL(mapBlob);if(old.startsWith("blob:"))URL.revokeObjectURL(old);
  $("mimg").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
  const m=document.createElement("canvas");m.width=view.MW;m.height=view.H;m.getContext("2d").drawImage(cv,0,0);m.toBlob(b=>{const o=$("pimg").src;$("pimg").src=URL.createObjectURL(b);if(o.startsWith("blob:"))URL.revokeObjectURL(o)},"image/jpeg",.85)}
-let popI=-1;
-function fecharPop(){$("pop").hidden=true;$("pop").innerHTML="";popI=-1}
+function frente(j){return temPos(j)?`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${j.lat},${j.lon}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.end)}`}
+function fecharPop(){}
 $("mimg").addEventListener("click",e=>{if(!view||!view.hits)return;const r=e.currentTarget.getBoundingClientRect(),k=2290/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k;
  const dentro=b=>px>=b.x-8&&px<=b.x+b.w+8&&py>=b.y-8&&py<=b.y+b.h+8;
- let h=view.hits.find(h=>dentro(h.b)||Math.hypot(px-h.x,py-h.y)<34)||(view.rows||[]).find(h=>dentro(h.b));
- if(!h||h.i===popI){fecharPop();return}
- const j=S.jobs[h.i],c=j.tipo==="D"?D:P,pop=$("pop");popI=h.i;
- const sv=temPos(j)?`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${j.lat},${j.lon}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.end)}`;
- const ir=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(j.end)}`;
- pop.style.setProperty("--k",c);
- pop.innerHTML=`<b>${h.i+1}. ${esc(j.nome)} · ${esc(qtd(j))}</b><small>${esc(j.end)}</small><iframe title="Foto de satélite do endereço" loading="lazy" src="${esc("https://maps.google.com/maps?q="+encodeURIComponent(j.end||(j.lat+","+j.lon))+"&t=k&z=19&output=embed")}"></iframe><div class="row"><a href="${esc(sv)}" target="_blank" rel="noopener">Ver a frente</a><a href="${esc(ir)}" target="_blank" rel="noopener">Ir até lá</a><button type="button" id="popx">Fechar</button></div>`;
- pop.hidden=false;pop.scrollIntoView({behavior:"smooth",block:"nearest"});
- $("popx").onclick=fecharPop});
-$("hist").addEventListener("click",e=>{const b=e.target.closest("button[data-h]");if(!b)return;const r=hist()[+b.dataset.h];if(!r)return;S=JSON.parse(JSON.stringify(r));try{localStorage.setItem("rota-atual",JSON.stringify(S))}catch(_){}$("dt").value=S.data;tudo();mostrarHist();status("Mapa de "+dataBR(S.data).txt+" aberto.");$("mapa").scrollIntoView({behavior:"smooth"})});
+ const h=view.hits.find(h=>dentro(h.b)||Math.hypot(px-h.x,py-h.y)<34)||(view.rows||[]).find(h=>dentro(h.b));if(!h)return;
+ const j=S.jobs[h.i];status(`Abrindo a frente de ${j.nome} no Street View…`);const w=window.open(frente(j),"_blank");if(!w)location.href=frente(j)});
 $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.data||amanha()).arq+".png";const f=new File([mapBlob],nome,{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}
  const a=document.createElement("a");a.href=URL.createObjectURL(mapBlob);a.download=nome;document.body.append(a);a.click();a.remove()};
@@ -254,13 +247,13 @@ function mensagens(){const cl=$("cl");if(!S.jobs.length){cl.innerHTML='<div clas
  S.jobs.forEach((s,i)=>{const k=s.tipo==="D"?D:P;if(s.tipo!==last){last=s.tipo;h+=`<div class="sec" style="color:${k}">${s.tipo==="D"?"Entregas":"Coletas"}</div>`}
   const nums=(s.tels||[]).map(([r,t])=>`${esc(r)}: ${fmt(t)}`).join(" · ");
   h+=`<div class="c${env.includes(S.data+chave(s))?" feito":""}" id="c${i}" style="--k:${k}"><button aria-expanded="false" data-i="${i}"><div class="n">${i+1}. ${esc(s.nome)}</div><div class="i">${s.tipo==="D"?"Entrega":"Coleta"} · ${esc(qtd(s))} · ${esc(horaCurta(s.hora))}</div><div class="i">${esc(s.end)}</div><div class="i">${nums||"sem telefone"}</div>${s.aviso?`<div class="i" style="font-weight:700;margin-top:4px">⚠ ${esc(s.aviso)}</div>`:""}</button>
-  <div class="eta"><div class="foto" id="f${i}"></div><div class="row" style="margin:0 0 12px"><a class="sv" target="_blank" rel="noopener" href="${esc(temPos(s)?`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.lat},${s.lon}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.end)}`)}">Ver a frente do prédio</a></div>${(s.tels||[]).length>1?`<p>Mandar para:</p><div class="para">${s.tels.map(([r],j)=>`<button data-c="${i}" data-j="${j}" aria-pressed="true">✓ ${esc(r)}</button>`).join("")}</div>`:""}<p>Eta — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
+  <div class="eta"><div class="row" style="margin:0 0 12px"><a class="sv" target="_blank" rel="noopener" href="${esc(frente(s))}">Ver a frente do prédio (Street View)</a></div>${(s.tels||[]).length>1?`<p>Mandar para:</p><div class="para">${s.tels.map(([r],j)=>`<button data-c="${i}" data-j="${j}" aria-pressed="true">✓ ${esc(r)}</button>`).join("")}</div>`:""}<p>Eta — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
  cl.innerHTML=h;S.jobs.forEach((s,i)=>gEta(i))}
 function gEta(i){const s=S.jobs[i],nums=(s.tels||[]).filter((_,j)=>escolha[i][j]).map(x=>x[1]);$("g"+i).innerHTML=nums.length?TM.map(m=>`<a href="${esc(link(nums,msg(s,m)))}" data-s="${i}" data-m="${m}">${m} min</a>`).join(""):`<p style="grid-column:1/-1">Escolha pelo menos um número.</p>`}
 $("cl").addEventListener("click",e=>{const cl=$("cl");const a=e.target.closest("a[data-s]");
  if(a){const i=+a.dataset.s,s=S.jobs[i],ok=$("ok"+i);const quem=s.tels.filter((_,j)=>escolha[i][j]).map(x=>fmt(x[1])).join(" e ");ok.hidden=false;ok.textContent="Abrindo o Mensagens para "+quem+"…";marcar(S.data+chave(s));$("c"+i).classList.add("feito");return}
  const p=e.target.closest("button[data-c]");if(p){const i=+p.dataset.c,j=+p.dataset.j;escolha[i][j]=!escolha[i][j];p.setAttribute("aria-pressed",escolha[i][j]);p.textContent=(escolha[i][j]?"✓ ":"")+S.jobs[i].tels[j][0];gEta(i);return}
- const b=e.target.closest("button[data-i]");if(!b)return;const c=b.parentElement,open=!c.classList.contains("open");for(const o of cl.querySelectorAll(".c.open")){o.classList.remove("open");o.firstElementChild.setAttribute("aria-expanded","false")}if(open){c.classList.add("open");b.setAttribute("aria-expanded","true");const i=+b.dataset.i,f=$("f"+i);if(f&&!f.firstChild){const fr=document.createElement("iframe");fr.loading="lazy";fr.title="Foto de satélite do endereço";fr.referrerPolicy="no-referrer-when-downgrade";fr.src="https://maps.google.com/maps?q="+encodeURIComponent(S.jobs[i].end||(S.jobs[i].lat+","+S.jobs[i].lon))+"&t=k&z=19&output=embed";f.append(fr)}}});
+ const b=e.target.closest("button[data-i]");if(!b)return;const c=b.parentElement,open=!c.classList.contains("open");for(const o of cl.querySelectorAll(".c.open")){o.classList.remove("open");o.firstElementChild.setAttribute("aria-expanded","false")}if(open){c.classList.add("open");b.setAttribute("aria-expanded","true")}});
 
 /* ---------- editar ---------- */
 function editar(){const el=$("el");if(!S.jobs.length){el.innerHTML='<div class="vazio">Sem clientes ainda.</div>';return}
