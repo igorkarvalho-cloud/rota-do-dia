@@ -142,12 +142,12 @@ async function ler(substituir){if(!files.length)return;if(!window.Tesseract){sta
   mesclar(novos,substituir);salvar();barra(1);
   const sem=novos.filter(j=>!temPos(j)).length;
   status(`Pronto: ${novos.length} trabalho${novos.length>1?"s":""} lido${novos.length>1?"s":""}. Rota com ${S.jobs.length} parada${S.jobs.length>1?"s":""}.${sem?`\n${sem} endereço${sem>1?"s":""} não ${sem>1?"foram achados":"foi achado"} no mapa: confira na aba Editar.`:""}\nConfira os dados na aba Editar.`);
-  files=[];$("fl").value="";$("flv").value="";$("flt").textContent="";await tudo();aba("mapa")}
+  files=[];$("fl").value="";$("flt").textContent="";await tudo();aba("mapa")}
  catch(e){console.error(e);status(e&&e.message==="video"?"Não consegui abrir essa gravação. Tente mandar prints.":"Deu um erro na leitura. Tente de novo ou mande prints em vez da gravação.")}
  finally{setBusy(false);setTimeout(()=>$("bar").hidden=true,800)}}
 function status(t){$("st").textContent=t}
 function barra(v){$("bar").hidden=false;$("bari").style.width=Math.round(Math.min(1,v)*100)+"%"}
-function setBusy(b){$("bNova").disabled=$("bAdd").disabled=b||!files.length;$("bPara").hidden=!b;$("fl").disabled=$("flv").disabled=b}
+function setBusy(b){$("bNova").disabled=$("bAdd").disabled=b||!files.length;$("bPara").hidden=!b;$("fl").disabled=b}
 
 /* ---------- desenhar o mapa ---------- */
 const tiles={};
@@ -170,6 +170,7 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
  for(const d of dots){d.c=d.j.tipo==="D"?D:P;d.q=qtd(d.j)+(foraHora(d.j)?" · "+horaCurta(d.j.hora):"");x.font=`800 38px ${FN}`;const w1=x.measureText(d.j.nome).width;x.font=`800 34px ${FN}`;const w2=x.measureText(d.q).width;const bw=Math.max(w1,w2)+28,bh=88;
   let best=null,bo=1e15;for(const dy of [0,-56,56,-100,100,-150,150]){for(const side of [1,-1]){const r={x:side>0?d.dx+30:d.dx-30-bw,y:d.dy-44+dy,w:bw,h:bh};let o=0;if(r.x<4||r.x+bw>MW-4||r.y<4||r.y+bh>H-30)o+=1e9;for(const p of placed)o+=inter(r,p);if(o<bo){bo=o;best=r}if(o===0)break}if(bo===0)break}
   placed.push(best);d.box=best}
+ view.hits=dots.map(d=>({i:d.i,b:d.box,x:d.dx,y:d.dy}));
  for(const d of dots){const b=d.box;x.shadowColor="rgba(0,0,0,.25)";x.shadowBlur=6;x.shadowOffsetY=2;rr(x,"#fff",b.x,b.y,b.w,b.h,8);x.shadowColor="transparent";x.shadowBlur=0;x.shadowOffsetY=0;x.lineWidth=4;x.strokeStyle=d.c;rr(x,null,b.x,b.y,b.w,b.h,8);x.stroke();
   x.fillStyle="#111";x.font=`800 38px ${FN}`;x.fillText(d.j.nome,b.x+14,b.y+40);x.fillStyle=d.c;x.font=`800 34px ${FN}`;x.fillText(d.q,b.x+14,b.y+77)}
  for(const d of dots){x.beginPath();x.arc(d.dx,d.dy,21,0,7);x.fillStyle=d.c;x.fill();x.lineWidth=3;x.strokeStyle="#fff";x.stroke();x.fillStyle="#fff";x.font=`800 22px ${FN}`;x.textAlign="center";x.textBaseline="middle";x.fillText(String(d.i+1),d.dx,d.dy+1);x.textAlign="left";x.textBaseline="alphabetic"}
@@ -184,8 +185,8 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
   const ecx=caixasTxt(t.ec),rcx=caixasTxt(t.rc),bh=F(150)+((ecx||rcx)?F(46):0),bw=(PW-F(20))/2,ty=y;
   ops.push(()=>{for(const [k,c,l,v,cx] of [[0,D,"ENTREGAR",t.eb,ecx],[1,P,"RECOLHER",t.rb,rcx]]){const bx=X+k*(bw+F(20));rr(x,c,bx,ty,bw,bh,F(18));x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.fillText(l,bx+F(24),ty+F(44));x.font=`800 ${F(72)}px ${FN}`;x.fillText(String(v),bx+F(24),ty+F(122));const nw=x.measureText(String(v)).width;x.font=`700 ${F(36)}px ${FN}`;x.fillText(" bins",bx+F(24)+nw,ty+F(122));if(cx){x.font=`700 ${F(30)}px ${FN}`;x.fillText("Caixas "+cx,bx+F(24),ty+F(170))}}});
   y+=bh+F(26);
-  const lista=(tit,c,arr)=>{if(!arr.length)return;y+=F(68);txt(tit,F(46),c,800,X,y);y+=F(10);
-   for(const o of arr){y+=F(68);const yy=y,q=qtd(o.j)+(foraHora(o.j)?" · "+horaCurta(o.j.hora):"");
+  const rows=[];const lista=(tit,c,arr)=>{if(!arr.length)return;y+=F(68);txt(tit,F(46),c,800,X,y);y+=F(10);
+   for(const o of arr){y+=F(68);rows.push({i:o.i,b:{x:X,y:y-F(50),w:PW,h:F(64)}});const yy=y,q=qtd(o.j)+(foraHora(o.j)?" · "+horaCurta(o.j.hora):"");
     ops.push(()=>{x.beginPath();x.arc(X+F(26),yy-F(15),F(26),0,7);x.fillStyle=c;x.fill();x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.textAlign="center";x.fillText(String(o.i+1),X+F(26),yy-F(5));x.textAlign="left";
      x.font=`800 ${F(42)}px ${FN}`;x.fillStyle=c;const qw=x.measureText(q).width;x.textAlign="right";x.fillText(q,X+PW,yy);x.textAlign="left";
      x.fillStyle="#111";x.font=`700 ${F(44)}px ${FN}`;let nmx=o.j.nome;const maxw=PW-F(68)-qw-F(20);while(x.measureText(nmx).width>maxw&&nmx.length>3)nmx=nmx.slice(0,-2)+"…";x.fillText(nmx,X+F(68),yy)});
@@ -193,16 +194,29 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
   lista(ent.every(o=>mins(o.j.hora)<720)?"Entregas · antes do meio-dia":"Entregas",D,ent);lista("Coletas",P,col);
   if(av.length){y+=F(34);x.font=`600 ${F(36)}px ${FN}`;const ls=av.flatMap(a=>wrap(x,"• "+a,PW-F(48)));const ab=y,ah=F(72)+ls.length*F(48)+F(18);
    ops.push(()=>{rr(x,"#fff4cc",X,ab,PW,ah,F(18));x.fillStyle="#7a5600";x.font=`800 ${F(40)}px ${FN}`;x.fillText("Avisos",X+F(24),ab+F(48));x.fillStyle="#2a2200";x.font=`600 ${F(36)}px ${FN}`;ls.forEach((l,k)=>x.fillText(l,X+F(24),ab+F(102)+k*F(48)))});y+=ah}
-  if(y<LB-10||f===.5){ops.forEach(o=>o());break}}
+  if(y<LB-10||f===.5){ops.forEach(o=>o());view.rows=rows;break}}
  rr(x,"#111",X,H-130,PW,96,18);x.fillStyle="#fff";x.font=`700 26px ${FN}`;x.fillText("Rota e mensagens (abrir no Safari):",X+24,H-90);x.font=`800 30px ${FN}`;x.fillText(APP_URL,X+24,H-52);
  return cv}
-async function mostrarMapa(){if(!S.jobs.length){$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
+async function mostrarMapa(){fecharPop();if(!S.jobs.length){$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
  $("mapv").hidden=false;$("mapv").textContent="Desenhando o mapa…";const cv=await desenhar();
  try{mapBlob=await new Promise((r,no)=>{try{cv.toBlob(r,"image/png")}catch(e){no(e)}})}catch(_){mapBlob=null}
  if(!mapBlob){$("mapv").textContent="Não consegui gerar a imagem do mapa (sem internet?).";return}
  const old=$("mimg").src;$("mimg").src=URL.createObjectURL(mapBlob);if(old.startsWith("blob:"))URL.revokeObjectURL(old);
  $("mimg").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
  const m=document.createElement("canvas");m.width=view.MW;m.height=view.H;m.getContext("2d").drawImage(cv,0,0);m.toBlob(b=>{const o=$("pimg").src;$("pimg").src=URL.createObjectURL(b);if(o.startsWith("blob:"))URL.revokeObjectURL(o)},"image/jpeg",.85)}
+let popI=-1;
+function fecharPop(){$("pop").hidden=true;$("pop").innerHTML="";popI=-1}
+$("mimg").addEventListener("click",e=>{if(!view||!view.hits)return;const r=e.currentTarget.getBoundingClientRect(),k=2290/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k;
+ const dentro=b=>px>=b.x-8&&px<=b.x+b.w+8&&py>=b.y-8&&py<=b.y+b.h+8;
+ let h=view.hits.find(h=>dentro(h.b)||Math.hypot(px-h.x,py-h.y)<34)||(view.rows||[]).find(h=>dentro(h.b));
+ if(!h||h.i===popI){fecharPop();return}
+ const j=S.jobs[h.i],c=j.tipo==="D"?D:P,pop=$("pop");popI=h.i;
+ const sv=temPos(j)?`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${j.lat},${j.lon}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.end)}`;
+ const ir=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(j.end)}`;
+ pop.style.setProperty("--k",c);
+ pop.innerHTML=`<b>${h.i+1}. ${esc(j.nome)} · ${esc(qtd(j))}</b><small>${esc(j.end)}</small><iframe title="Foto de satélite do endereço" loading="lazy" src="${esc("https://maps.google.com/maps?q="+encodeURIComponent(j.end||(j.lat+","+j.lon))+"&t=k&z=19&output=embed")}"></iframe><div class="row"><a href="${esc(sv)}" target="_blank" rel="noopener">Ver a frente</a><a href="${esc(ir)}" target="_blank" rel="noopener">Ir até lá</a><button type="button" id="popx">Fechar</button></div>`;
+ pop.hidden=false;pop.scrollIntoView({behavior:"smooth",block:"nearest"});
+ $("popx").onclick=fecharPop});
 $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.data||amanha()).arq+".png";const f=new File([mapBlob],nome,{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}
  const a=document.createElement("a");a.href=URL.createObjectURL(mapBlob);a.download=nome;document.body.append(a);a.click();a.remove()};
@@ -262,7 +276,7 @@ $("el").addEventListener("click",e=>{const b=e.target.closest("button[data-a]");
 let limpaT=0;
 $("bLimpa").onclick=()=>{const b=$("bLimpa");if(!limpaT){b.textContent="Toque de novo para apagar tudo";limpaT=setTimeout(()=>{limpaT=0;b.textContent="Limpar tudo"},5000);return}
  clearTimeout(limpaT);limpaT=0;b.textContent="Limpar tudo";try{localStorage.removeItem("rota-atual");localStorage.removeItem("rota-env")}catch(_){}
- S={data:amanha(),jobs:[]};files=[];$("fl").value="";$("flv").value="";$("flt").textContent="";$("dt").value=S.data;mapBlob=null;view=null;setBusy(false);tudo();aba("mapa");status("Tudo apagado. O app está limpo para uma rota nova.")};
+ S={data:amanha(),jobs:[]};files=[];$("fl").value="";$("flt").textContent="";$("dt").value=S.data;mapBlob=null;view=null;setBusy(false);tudo();aba("mapa");status("Tudo apagado. O app está limpo para uma rota nova.")};
 $("bOrdem").onclick=()=>{ordenar();salvar();editar();tudo(false);status("Ordem refeita: entregas da manhã primeiro, depois as coletas.")};
 $("bNovo").onclick=()=>{S.jobs.push({num:"",nome:"Novo cliente",tipo:"D",hora:"8:00 AM",tels:[],end:"",bins:0,caixas:{},aviso:"",lat:null,lon:null});salvar();editar();tudo(false);$("el").lastElementChild.scrollIntoView({behavior:"smooth"})};
 let pinI=-1;
@@ -275,10 +289,9 @@ function aba(n){for(const t of ["mapa","msg","ed"]){$(t).hidden=t!==n;$("tb-"+t)
 $("tb-mapa").onclick=()=>aba("mapa");$("tb-msg").onclick=()=>aba("msg");$("tb-ed").onclick=()=>aba("ed");
 async function tudo(ed=true){mensagens();if(ed)editar();await mostrarMapa()}
 $("dt").onchange=()=>{S.data=$("dt").value;salvar();tudo(false)};
-$("flv").onchange=()=>{const v=[...$("flv").files];if(v.length){files=files.filter(f=>!f.type.startsWith("video")&&!/\.(mov|mp4|m4v)$/i.test(f.name)).concat(v)}mostraEscolha()};
-$("fl").onchange=()=>{files=files.filter(f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name)).concat([...$("fl").files]);mostraEscolha()};
+$("fl").onchange=()=>{files=[...$("fl").files];mostraEscolha()};
 function mostraEscolha(){const ev=f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name);const v=files.filter(ev).length,im=files.length-v;$("flt").textContent=files.length?[im?im+" print"+(im>1?"s":""):"",v?v+" gravação":""].filter(Boolean).join(" + ")+" escolhido"+(files.length>1?"s":""):"";setBusy(false)}
 $("bNova").onclick=()=>ler(true);$("bAdd").onclick=()=>ler(false);$("bPara").onclick=()=>{parar=true;status("Parando…")};
-window.__rota={lerCartoes,juntar,get S(){return S}};
+window.__rota={lerCartoes,juntar,get S(){return S},get view(){return view}};
 carregar();if(!S.data)S.data=amanha();$("dt").value=S.data;tudo();
 }

@@ -54,6 +54,12 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 .para button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
 .para button[aria-pressed=true]{background:#fff;color:var(--k)}
 .ok{margin:10px 4px 0;font-size:15px;font-weight:700}
+[hidden]{display:none!important}
+#pop{margin-top:10px;background:var(--card);color:var(--ink);border-radius:14px;padding:12px;border:3px solid var(--k)}
+#pop b{display:block;font-size:17px}#pop small{display:block;color:var(--mut);font-size:13px;margin-bottom:8px}
+#pop iframe{display:block;width:100%;height:260px;border:0;border-radius:10px;background:#ddd}
+#pop .row{margin-top:8px}#pop .row a,#pop .row button{flex:1;min-height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;text-align:center;padding:0 6px;text-decoration:none;border:0;cursor:pointer}
+#pop .row a{background:var(--k);color:#fff}#pop .row button{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .foto iframe{display:block;width:100%;height:240px;border:0;border-radius:12px;margin:0 0 10px;background:#ddd}
 .sv{display:flex;align-items:center;justify-content:center;flex:1;min-height:48px;border-radius:12px;background:#fff;color:var(--k);font-weight:800;text-decoration:none}
 .feito{opacity:.55}
@@ -77,7 +83,7 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 <h2 id="t1">Trabalhos</h2>
 <label class="f" for="dt">Dia da rota</label>
 <input type="date" id="dt">
-<div class="two" style="margin-top:10px"><label class="file"><input type="file" id="fl" accept="image/*" multiple><span>Escolher prints</span></label><label class="file"><input type="file" id="flv" accept="video/*"><span>Escolher gravação</span></label></div>
+<label class="file" style="margin-top:10px"><input type="file" id="fl" accept="image/*,video/*" multiple><span>Escolher prints ou gravação</span></label>
 <div id="flt" class="dica" style="text-align:center"></div>
 <div class="row" style="margin-top:10px">
 <button class="btn" id="bNova" disabled>Criar rota nova</button>
@@ -94,9 +100,9 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 </div>
 <section id="mapa" role="tabpanel">
 <div id="mapv" class="vazio">Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".</div>
-<img id="mimg" alt="Mapa da rota" hidden>
+<img id="mimg" alt="Mapa da rota. Toque no nome de um cliente para ver a foto do endereço." hidden><div id="pop" hidden></div>
 <div class="row" style="margin-top:10px"><button class="btn" id="bBaixa" hidden>Salvar / compartilhar mapa</button></div>
-<p class="dica" id="mdica" hidden>Ou toque e segure no mapa e escolha "Salvar na Fotos".</p>
+<p class="dica" id="mdica" hidden>Toque no nome de um cliente no mapa para ver a foto do endereço; toque de novo para fechar. Para salvar o mapa: toque e segure nele e escolha "Salvar na Fotos".</p>
 </section>
 <section id="msg" role="tabpanel" hidden>
 <p class="dica">Toque no cliente e depois no tempo de chegada. O Mensagens abre com o número e o texto prontos: é só tocar em enviar.</p>
