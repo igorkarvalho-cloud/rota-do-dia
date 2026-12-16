@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rota do dia</title>
+<meta name="description" content="Monta a rota diária de entregas e coletas a partir dos prints do app de trabalho: mapa com as paradas, totais e mensagens prontas para os clientes.">
+<meta name="theme-color" content="#6d28d9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rota">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f8,#101114);--card:light-dark(#fff,#1b1d22);--ink:light-dark(#14161a,#eef0f4);--mut:light-dark(#646b78,#9aa1ad);--line:light-dark(#dfe2e8,#2c2f36);--d:#1d63ed;--p:#e11d2a;--a:#6d28d9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select,textarea{font:inherit;color:inherit}
+.w{max-width:640px;margin:0 auto;padding:16px 14px 60px}
+header{background:var(--a);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 16px 16px}
+header .w{padding:0 2px}
+h1{font-size:30px;line-height:1.05;margin:0 0 4px}
+header p{margin:0;opacity:.9;font-size:15px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px}
+.box h2{font-size:18px;margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;border:0;font-weight:800;cursor:pointer;background:var(--a);color:#fff}
+.btn.sec{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.5}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--d);outline-offset:2px}
+.file{display:flex;align-items:center;justify-content:center;min-height:64px;border:2px dashed var(--line);border-radius:14px;cursor:pointer;font-weight:700;text-align:center;padding:8px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+#st{font-size:15px;color:var(--mut);margin-top:8px;white-space:pre-line}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--a)}
+label.f{display:block;font-size:13px;color:var(--mut);margin:6px 0 2px}
+input[type=date],input[type=text],input[type=number],select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:16px}
+.tabs{display:flex;gap:6px;margin-top:16px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+.tabs button{flex:1;min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vazio{color:var(--mut);text-align:center;padding:24px 8px}
+#mapa img{width:100%;border-radius:12px;display:block;border:1px solid var(--line)}
+.dica{font-size:14px;color:var(--mut);margin:8px 2px}
+.sec{font-weight:800;font-size:15px;margin:18px 2px 8px}
+.c{border-radius:16px;background:var(--k);color:#fff;margin-bottom:12px;overflow:hidden}
+.c>button{all:unset;box-sizing:border-box;display:block;width:100%;padding:16px 18px;cursor:pointer}
+.n{font-weight:800;font-size:21px;line-height:1.2}
+.i{font-size:15px;opacity:.93}
+.eta{display:none;padding:0 14px 14px}
+.c.open .eta{display:block}
+.eta p{margin:0 4px 8px;font-size:15px;font-weight:600}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g a{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:12px;background:#fff;color:var(--k);font-weight:800;font-size:19px;text-decoration:none}
+.para{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.para button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.para button[aria-pressed=true]{background:#fff;color:var(--k)}
+.ok{margin:10px 4px 0;font-size:15px;font-weight:700}
+.feito{opacity:.55}
+.ej{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);border-radius:14px;padding:12px;margin-bottom:12px}
+.ej .top{display:flex;gap:8px;align-items:center}
+.ej .num{flex:none;width:34px;height:34px;border-radius:50%;background:var(--k);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.ej .top b{flex:1;font-size:18px}
+.mini{min-height:44px;min-width:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:800;cursor:pointer}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#pin{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:20;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px 12px}
+#pin[hidden]{display:none}
+#pin p{color:#fff;margin:0 0 8px;font-weight:700}
+#pin .sc{flex:1;overflow:auto;border-radius:12px;background:#fff}
+#pin img{display:block;width:200%;max-width:none}
+</style>
+</head>
+<body>
+<header><div class="w"><h1>Rota do dia</h1><p>Crew #019 · mande os prints ou a gravação de tela dos trabalhos</p></div></header>
+<div class="w">
+<section class="box" aria-labelledby="t1">
+<h2 id="t1">Trabalhos</h2>
+<label class="f" for="dt">Dia da rota</label>
+<input type="date" id="dt">
+<label class="file" style="margin-top:10px"><input type="file" id="fl" accept="image/*,video/*" multiple><span id="flt">Escolher prints ou gravação de tela</span></label>
+<div class="row" style="margin-top:10px">
+<button class="btn" id="bNova" disabled>Criar rota nova</button>
+<button class="btn sec" id="bAdd" disabled>Adicionar à rota</button>
+<button class="btn sec" id="bPara" hidden>Parar</button>
+</div>
+<div class="bar" id="bar" hidden><i id="bari"></i></div>
+<div id="st" role="status" aria-live="polite"></div>
+</section>
+<div class="tabs" role="tablist">
+<button role="tab" id="tb-mapa" aria-selected="true">Mapa</button>
+<button role="tab" id="tb-msg" aria-selected="false">Mensagens</button>
+<button role="tab" id="tb-ed" aria-selected="false">Editar</button>
+</div>
+<section id="mapa" role="tabpanel">
+<div id="mapv" class="vazio">Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".</div>
+<img id="mimg" alt="Mapa da rota" hidden>
+<div class="row" style="margin-top:10px"><button class="btn" id="bBaixa" hidden>Salvar / compartilhar mapa</button></div>
+<p class="dica" id="mdica" hidden>Ou toque e segure no mapa e escolha "Salvar na Fotos".</p>
+</section>
+<section id="msg" role="tabpanel" hidden>
+<p class="dica">Toque no cliente e depois no tempo de chegada. O Mensagens abre com o número e o texto prontos: é só tocar em enviar.</p>
+<div id="cl"></div>
+</section>
+<section id="ed" role="tabpanel" hidden>
+<p class="dica">Confira os dados lidos dos prints. O que estiver errado, corrija aqui.</p>
+<div class="row" style="margin:10px 0"><button class="btn sec" id="bOrdem">Refazer a ordem automática</button><button class="btn sec" id="bNovo">+ Cliente</button></div>
+<div id="el"></div>
+</section>
+<p class="dica" style="margin-top:28px">Os dados dos clientes ficam guardados só neste celular. Mapa © OpenStreetMap · endereços: NYC GeoSearch.</p>
+</div>
+<div id="pin" hidden role="dialog" aria-label="Ajustar no mapa">
+<p id="pint">Toque no lugar certo do cliente no mapa.</p>
+<div class="sc"><img id="pimg" alt="Mapa para ajustar a posição"></div>
+<div class="row" style="margin-top:8px"><button class="btn sec" id="pinx" style="color:#fff;border-color:#fff">Cancelar</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
