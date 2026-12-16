@@ -223,6 +223,8 @@ $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.dat
 const TM=[10,15,20,30,45,60];
 const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const fmt=t=>t.replace(/(\d{3})(\d{3})(\d{4})/,"$1-$2-$3");
+/* frase de fim de ano pela data da rota: 1–25/dez Natal, 26–31/dez Ano Novo */
+function festas(){const [y,mo,d]=(S.data||amanha()).split("-").map(Number);if(mo!==12)return "";return d<=25?"Merry Christmas and Happy New Year! 🎄\n\n":`Happy New Year! Wishing you a wonderful ${y+1}! ✨\n\n`}
 const msg=(s,m)=>`Hello, this is Piece of Cake Bin/Box Service. We are on the way. Please make sure there is a clear path for the ${s.tipo==="D"?"delivery of your supplies":"pickup of the bins"}. Thank you for choosing Piece of Cake Moving & Storage.
 ${s.tipo==="P"?"\nKindly make sure the bins are completely empty, with no paper or trash inside. We really appreciate it!\n":""}
 Please confirm your address:
@@ -231,7 +233,7 @@ ETA: ${m} minutes
 
 Tips are much appreciated.
 
-Thanks!`;
+${festas()}Thanks!`;
 function link(nums,txt){const b=encodeURIComponent(txt),ns=nums.map(t=>"+1"+t);if(ns.length===1)return "sms:"+ns[0]+(ios?"&":"?")+"body="+b;return ios?"sms:/open?addresses="+ns.join(",")+"&body="+b:"sms:"+ns.join(",")+"?body="+b}
 let escolha=[];
 function enviados(){try{return JSON.parse(localStorage.getItem("rota-env")||"[]")}catch(_){return []}}
