@@ -208,28 +208,13 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
   if(y<LB-10||f===.5){ops.forEach(o=>o());view.rows=rows;break}}
  rr(x,"#111",X,H-130,PW,96,18);x.fillStyle="#fff";x.font=`700 26px ${FN}`;x.fillText("Rota e mensagens (abrir no Safari):",X+24,H-90);x.font=`800 30px ${FN}`;x.fillText(APP_URL,X+24,H-52);
  return cv}
-async function mostrarMapa(){fecharPop();if(!S.jobs.length){$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
+async function mostrarMapa(){if(!S.jobs.length){$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
  $("mapv").hidden=false;$("mapv").textContent="Desenhando o mapa…";const cv=await desenhar();
  try{mapBlob=await new Promise((r,no)=>{try{cv.toBlob(r,"image/png")}catch(e){no(e)}})}catch(_){mapBlob=null}
  if(!mapBlob){$("mapv").textContent="Não consegui gerar a imagem do mapa (sem internet?).";return}
  const old=$("mimg").src;$("mimg").src=URL.createObjectURL(mapBlob);if(old.startsWith("blob:"))URL.revokeObjectURL(old);
  $("mimg").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
  const m=document.createElement("canvas");m.width=view.MW;m.height=view.H;m.getContext("2d").drawImage(cv,0,0);m.toBlob(b=>{const o=$("pimg").src;$("pimg").src=URL.createObjectURL(b);if(o.startsWith("blob:"))URL.revokeObjectURL(o)},"image/jpeg",.85)}
-/* abre o Street View virado para a frente do prédio.
-   Ruas numeradas de Manhattan (E/W 00th St): números pares ficam do lado sul da rua e ímpares do lado norte,
-   e a rua corre a ~29° do norte (grade de Manhattan). A câmera fica no meio da rua olhando para o prédio. */
-function frente(j){const q=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.end)}`;if(!temPos(j))return q;
- const m=String(j.end).match(/^\s*(\d+)[A-Z-]*\s+(E|W|East|West)\.?\s+\d+(st|nd|rd|th)?\s+(St|Street)\b/i);
- const mh=j.lat>40.70&&j.lat<40.88&&j.lon>-74.02&&j.lon<-73.90;
- if(!m||!mh)return q;
- const par=+m[1]%2===0,rua=par?29:209,olhar=par?209:29,d=16/111320,b=rua*Math.PI/180;
- const la=j.lat+d*Math.cos(b),lo=j.lon+d*Math.sin(b)/Math.cos(j.lat*Math.PI/180);
- return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la.toFixed(6)},${lo.toFixed(6)}&heading=${olhar}&pitch=8&fov=80`}
-function fecharPop(){}
-$("mimg").addEventListener("click",e=>{if(!view||!view.hits)return;const r=e.currentTarget.getBoundingClientRect(),k=2290/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k;
- const dentro=b=>px>=b.x-8&&px<=b.x+b.w+8&&py>=b.y-8&&py<=b.y+b.h+8;
- const h=view.hits.find(h=>dentro(h.b)||Math.hypot(px-h.x,py-h.y)<34)||(view.rows||[]).find(h=>dentro(h.b));if(!h)return;
- const j=S.jobs[h.i];status(`Abrindo a frente de ${j.nome} no Street View…`);const w=window.open(frente(j),"_blank");if(!w)location.href=frente(j)});
 $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.data||amanha()).arq+".png";const f=new File([mapBlob],nome,{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}
  const a=document.createElement("a");a.href=URL.createObjectURL(mapBlob);a.download=nome;document.body.append(a);a.click();a.remove()};
@@ -256,7 +241,7 @@ function mensagens(){const cl=$("cl");if(!S.jobs.length){cl.innerHTML='<div clas
  S.jobs.forEach((s,i)=>{const k=s.tipo==="D"?D:P;if(s.tipo!==last){last=s.tipo;h+=`<div class="sec" style="color:${k}">${s.tipo==="D"?"Entregas":"Coletas"}</div>`}
   const nums=(s.tels||[]).map(([r,t])=>`${esc(r)}: ${fmt(t)}`).join(" · ");
   h+=`<div class="c${env.includes(S.data+chave(s))?" feito":""}" id="c${i}" style="--k:${k}"><button aria-expanded="false" data-i="${i}"><div class="n">${i+1}. ${esc(s.nome)}</div><div class="i">${s.tipo==="D"?"Entrega":"Coleta"} · ${esc(qtd(s))} · ${esc(horaCurta(s.hora))}</div><div class="i">${esc(s.end)}</div><div class="i">${nums||"sem telefone"}</div>${s.aviso?`<div class="i" style="font-weight:700;margin-top:4px">⚠ ${esc(s.aviso)}</div>`:""}</button>
-  <div class="eta"><div class="row" style="margin:0 0 12px"><a class="sv" target="_blank" rel="noopener" href="${esc(frente(s))}">Ver a frente do prédio (Street View)</a></div>${(s.tels||[]).length>1?`<p>Mandar para:</p><div class="para">${s.tels.map(([r],j)=>`<button data-c="${i}" data-j="${j}" aria-pressed="true">✓ ${esc(r)}</button>`).join("")}</div>`:""}<p>Eta — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
+  <div class="eta">${(s.tels||[]).length>1?`<p>Mandar para:</p><div class="para">${s.tels.map(([r],j)=>`<button data-c="${i}" data-j="${j}" aria-pressed="true">✓ ${esc(r)}</button>`).join("")}</div>`:""}<p>Eta — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
  cl.innerHTML=h;S.jobs.forEach((s,i)=>gEta(i))}
 function gEta(i){const s=S.jobs[i],nums=(s.tels||[]).filter((_,j)=>escolha[i][j]).map(x=>x[1]);$("g"+i).innerHTML=nums.length?TM.map(m=>`<a href="${esc(link(nums,msg(s,m)))}" data-s="${i}" data-m="${m}">${m} min</a>`).join(""):`<p style="grid-column:1/-1">Escolha pelo menos um número.</p>`}
 $("cl").addEventListener("click",e=>{const cl=$("cl");const a=e.target.closest("a[data-s]");

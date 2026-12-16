@@ -58,13 +58,6 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 #hist h3{font-size:18px;margin:22px 2px 8px}
 .hb{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;min-height:56px}
 .hb b{display:block;font-size:17px}.hb span{font-size:14px;color:var(--mut)}.hb.at{border:2px solid var(--a)}
-#pop{margin-top:10px;background:var(--card);color:var(--ink);border-radius:14px;padding:12px;border:3px solid var(--k)}
-#pop b{display:block;font-size:17px}#pop small{display:block;color:var(--mut);font-size:13px;margin-bottom:8px}
-#pop iframe{display:block;width:100%;height:260px;border:0;border-radius:10px;background:#ddd}
-#pop .row{margin-top:8px}#pop .row a,#pop .row button{flex:1;min-height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;text-align:center;padding:0 6px;text-decoration:none;border:0;cursor:pointer}
-#pop .row a{background:var(--k);color:#fff}#pop .row button{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
-.foto iframe{display:block;width:100%;height:240px;border:0;border-radius:12px;margin:0 0 10px;background:#ddd}
-.sv{display:flex;align-items:center;justify-content:center;flex:1;min-height:48px;border-radius:12px;background:#fff;color:var(--k);font-weight:800;text-decoration:none}
 .feito{opacity:.55}
 .ej{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);border-radius:14px;padding:12px;margin-bottom:12px}
 .ej .top{display:flex;gap:8px;align-items:center}
@@ -103,9 +96,9 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 </div>
 <section id="mapa" role="tabpanel">
 <div id="mapv" class="vazio">Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".</div>
-<img id="mimg" alt="Mapa da rota. Toque no nome de um cliente para ver a frente do prédio." hidden>
+<img id="mimg" alt="Mapa da rota" hidden>
 <div class="row" style="margin-top:10px"><button class="btn" id="bBaixa" hidden>Salvar / compartilhar mapa</button></div>
-<p class="dica" id="mdica" hidden>Toque no nome de um cliente no mapa para ver a frente do prédio no Street View. Para salvar o mapa: toque e segure nele e escolha "Salvar na Fotos".</p>
+<p class="dica" id="mdica" hidden>Para salvar o mapa: toque e segure nele e escolha "Salvar na Fotos".</p>
 <div id="hist"></div>
 </section>
 <section id="msg" role="tabpanel" hidden>
