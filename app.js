@@ -35,7 +35,12 @@ function totais(){const t={eb:0,rb:0,ec:{},rc:{}};for(const j of S.jobs){const d
 function avisos(){const a=[];for(const j of S.jobs){const p=[];if(j.aviso)p.push(j.aviso.replace(/^\((.*)\)$/,"$1"));if(foraHora(j))p.push((j.tipo==="D"?"entrega":"coleta")+" às "+horaCurta(j.hora));if(!temPos(j))p.push("endereço não achado no mapa, confira");if(p.length)a.push(nm(j)+": "+p.join("; "))}const dois=S.jobs.filter(j=>(j.tels||[]).length>1).map(nm);if(dois.length)a.push(dois.join(", ")+": mensagem vai para "+(dois.length>1?"os 2 números de cada":"os 2 números"));return a}
 
 /* ---------- guardar no aparelho ---------- */
-function salvar(){S.atualizado=Date.now();try{localStorage.setItem("rota-atual",JSON.stringify(S))}catch(_){}}
+function salvar(){S.atualizado=Date.now();try{localStorage.setItem("rota-atual",JSON.stringify(S))}catch(_){}guardarHist()}
+/* memória dos últimos 5 mapas (um por dia de rota) */
+function hist(){try{return JSON.parse(localStorage.getItem("rota-hist")||"[]")}catch(_){return []}}
+function guardarHist(){if(!S.jobs.length)return;let h=hist().filter(r=>r.data!==S.data);h.unshift(JSON.parse(JSON.stringify(S)));h.sort((a,b)=>(b.atualizado||0)-(a.atualizado||0));h=h.slice(0,5);try{localStorage.setItem("rota-hist",JSON.stringify(h))}catch(_){}mostrarHist()}
+function mostrarHist(){const el=$("hist");if(!el)return;const h=hist();if(!h.length){el.innerHTML="";return}
+ el.innerHTML=`<h3>Mapas anteriores</h3>`+h.map((r,i)=>{const d=dataBR(r.data||amanha()),ent=r.jobs.filter(j=>j.tipo==="D").length,col=r.jobs.length-ent,at=r.data===S.data;return `<button class="hb${at?" at":""}" data-h="${i}"><b>${esc(d.dia[0].toUpperCase()+d.dia.slice(1))}, ${esc(d.txt)}</b><span>${ent} entrega${ent!==1?"s":""} · ${col} coleta${col!==1?"s":""}${at?" · aberto agora":""}</span></button>`}).join("")}
 function carregar(){try{const x=JSON.parse(localStorage.getItem("rota-atual")||"null");if(x&&x.jobs)S=x}catch(_){}}
 
 /* ---------- imagens e vídeo ---------- */
@@ -217,6 +222,7 @@ $("mimg").addEventListener("click",e=>{if(!view||!view.hits)return;const r=e.cur
  pop.innerHTML=`<b>${h.i+1}. ${esc(j.nome)} · ${esc(qtd(j))}</b><small>${esc(j.end)}</small><iframe title="Foto de satélite do endereço" loading="lazy" src="${esc("https://maps.google.com/maps?q="+encodeURIComponent(j.end||(j.lat+","+j.lon))+"&t=k&z=19&output=embed")}"></iframe><div class="row"><a href="${esc(sv)}" target="_blank" rel="noopener">Ver a frente</a><a href="${esc(ir)}" target="_blank" rel="noopener">Ir até lá</a><button type="button" id="popx">Fechar</button></div>`;
  pop.hidden=false;pop.scrollIntoView({behavior:"smooth",block:"nearest"});
  $("popx").onclick=fecharPop});
+$("hist").addEventListener("click",e=>{const b=e.target.closest("button[data-h]");if(!b)return;const r=hist()[+b.dataset.h];if(!r)return;S=JSON.parse(JSON.stringify(r));try{localStorage.setItem("rota-atual",JSON.stringify(S))}catch(_){}$("dt").value=S.data;tudo();mostrarHist();status("Mapa de "+dataBR(S.data).txt+" aberto.");$("mapa").scrollIntoView({behavior:"smooth"})});
 $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.data||amanha()).arq+".png";const f=new File([mapBlob],nome,{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}
  const a=document.createElement("a");a.href=URL.createObjectURL(mapBlob);a.download=nome;document.body.append(a);a.click();a.remove()};
@@ -275,7 +281,7 @@ $("el").addEventListener("click",e=>{const b=e.target.closest("button[data-a]");
  else if(a==="pin"){abrirPin(i);return}else return;salvar();editar();tudo(false)});
 let limpaT=0;
 $("bLimpa").onclick=()=>{const b=$("bLimpa");if(!limpaT){b.textContent="Toque de novo para apagar tudo";limpaT=setTimeout(()=>{limpaT=0;b.textContent="Limpar tudo"},5000);return}
- clearTimeout(limpaT);limpaT=0;b.textContent="Limpar tudo";try{localStorage.removeItem("rota-atual");localStorage.removeItem("rota-env")}catch(_){}
+ clearTimeout(limpaT);limpaT=0;b.textContent="Limpar tudo";try{localStorage.removeItem("rota-atual");localStorage.removeItem("rota-env");localStorage.removeItem("rota-hist")}catch(_){}
  S={data:amanha(),jobs:[]};files=[];$("fl").value="";$("flt").textContent="";$("dt").value=S.data;mapBlob=null;view=null;setBusy(false);tudo();aba("mapa");status("Tudo apagado. O app está limpo para uma rota nova.")};
 $("bOrdem").onclick=()=>{ordenar();salvar();editar();tudo(false);status("Ordem refeita: entregas da manhã primeiro, depois as coletas.")};
 $("bNovo").onclick=()=>{S.jobs.push({num:"",nome:"Novo cliente",tipo:"D",hora:"8:00 AM",tels:[],end:"",bins:0,caixas:{},aviso:"",lat:null,lon:null});salvar();editar();tudo(false);$("el").lastElementChild.scrollIntoView({behavior:"smooth"})};
@@ -288,10 +294,10 @@ $("pimg").addEventListener("click",e=>{const r=e.currentTarget.getBoundingClient
 function aba(n){for(const t of ["mapa","msg","ed"]){$(t).hidden=t!==n;$("tb-"+t).setAttribute("aria-selected",t===n)}}
 $("tb-mapa").onclick=()=>aba("mapa");$("tb-msg").onclick=()=>aba("msg");$("tb-ed").onclick=()=>aba("ed");
 async function tudo(ed=true){mensagens();if(ed)editar();await mostrarMapa()}
-$("dt").onchange=()=>{S.data=$("dt").value;salvar();tudo(false)};
+$("dt").onchange=()=>{const old=S.data;S.data=$("dt").value;try{localStorage.setItem("rota-hist",JSON.stringify(hist().filter(r=>r.data!==old)))}catch(_){}salvar();tudo(false)};
 $("fl").onchange=()=>{files=[...$("fl").files];mostraEscolha()};
 function mostraEscolha(){const ev=f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name);const v=files.filter(ev).length,im=files.length-v;$("flt").textContent=files.length?[im?im+" print"+(im>1?"s":""):"",v?v+" gravação":""].filter(Boolean).join(" + ")+" escolhido"+(files.length>1?"s":""):"";setBusy(false)}
 $("bNova").onclick=()=>ler(true);$("bAdd").onclick=()=>ler(false);$("bPara").onclick=()=>{parar=true;status("Parando…")};
 window.__rota={lerCartoes,juntar,get S(){return S},get view(){return view}};
-carregar();if(!S.data)S.data=amanha();$("dt").value=S.data;tudo();
+carregar();if(!S.data)S.data=amanha();$("dt").value=S.data;tudo();guardarHist();mostrarHist();
 }

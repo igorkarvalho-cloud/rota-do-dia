@@ -55,6 +55,9 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 .para button[aria-pressed=true]{background:#fff;color:var(--k)}
 .ok{margin:10px 4px 0;font-size:15px;font-weight:700}
 [hidden]{display:none!important}
+#hist h3{font-size:18px;margin:22px 2px 8px}
+.hb{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;min-height:56px}
+.hb b{display:block;font-size:17px}.hb span{font-size:14px;color:var(--mut)}.hb.at{border:2px solid var(--a)}
 #pop{margin-top:10px;background:var(--card);color:var(--ink);border-radius:14px;padding:12px;border:3px solid var(--k)}
 #pop b{display:block;font-size:17px}#pop small{display:block;color:var(--mut);font-size:13px;margin-bottom:8px}
 #pop iframe{display:block;width:100%;height:260px;border:0;border-radius:10px;background:#ddd}
@@ -103,6 +106,7 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 <img id="mimg" alt="Mapa da rota. Toque no nome de um cliente para ver a foto do endereço." hidden><div id="pop" hidden></div>
 <div class="row" style="margin-top:10px"><button class="btn" id="bBaixa" hidden>Salvar / compartilhar mapa</button></div>
 <p class="dica" id="mdica" hidden>Toque no nome de um cliente no mapa para ver a foto do endereço; toque de novo para fechar. Para salvar o mapa: toque e segure nele e escolha "Salvar na Fotos".</p>
+<div id="hist"></div>
 </section>
 <section id="msg" role="tabpanel" hidden>
 <p class="dica">Toque no cliente e depois no tempo de chegada. O Mensagens abre com o número e o texto prontos: é só tocar em enviar.</p>
