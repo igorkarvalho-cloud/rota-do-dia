@@ -47,15 +47,20 @@ function realcar(c){const k=1,o=document.createElement("canvas");o.width=Math.ro
 function assinatura(c){const t=document.createElement("canvas");t.width=24;t.height=48;const x=t.getContext("2d");x.drawImage(c,0,0,24,48);const d=x.getImageData(0,0,24,48).data;const g=[];for(let i=0;i<d.length;i+=4)g.push((d[i]+d[i+1]+d[i+2])/3);return g}
 function difere(a,b){if(!a)return 99;let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length}
 async function deImagem(f){const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();return canvasDe(im,1400)}finally{URL.revokeObjectURL(u)}}
-async function deVideo(f){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";const u=URL.createObjectURL(f);v.src=u;
- await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=()=>no(new Error("video"));setTimeout(ok,8000)});
- try{await v.play();v.pause()}catch(_){}
+async function deVideo(f){const v=document.createElement("video");v.muted=true;v.defaultMuted=true;v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("muted","");v.preload="auto";
+ v.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";document.body.append(v);
+ const u=URL.createObjectURL(f);v.src=u;v.load();
+ const pl=v.play();
+ await new Promise((ok,no)=>{if(v.readyState>=2)return ok();v.onloadeddata=ok;v.oncanplay=ok;v.onerror=()=>no(new Error("video"));setTimeout(ok,10000)});
+ try{await pl}catch(_){}try{v.pause()}catch(_){}
+ try{return await framesVideo(v)}finally{v.remove();URL.revokeObjectURL(u)}}
+async function framesVideo(v){
  const dur=v.duration||0;if(!dur||!isFinite(dur))throw new Error("video");
  const n=Math.min(80,Math.max(4,Math.ceil(dur/0.5)));const out=[];let last=null;
  for(let i=0;i<n&&!parar;i++){status(`Lendo a gravação… ${Math.round(i/n*100)}%`);barra(i/n*0.2);
   await new Promise(r=>{const t=setTimeout(r,3000);v.onseeked=()=>{clearTimeout(t);r()};v.currentTime=Math.min(dur-0.05,(i+0.5)*dur/n)});
   const c=canvasDe(v,1200);const s=assinatura(c);if(difere(last,s)>4){out.push(c);last=s}}
- URL.revokeObjectURL(u);return out}
+ return out}
 
 /* ---------- OCR + leitura dos cartões ---------- */
 let worker=null,wnum=null;
@@ -127,7 +132,7 @@ async function geo(end){if(!end)return null;const {rua,zip}=ruaSemApto(end);
 /* ---------- ler os arquivos ---------- */
 async function ler(substituir){if(!files.length)return;if(!window.Tesseract){status("Sem internet para carregar o leitor. Tente de novo.");return}
  parar=false;setBusy(true);barra(0);
- try{let cvs=[];for(const f of files){if(parar)break;if(f.type.startsWith("video"))cvs=cvs.concat(await deVideo(f));else cvs.push(await deImagem(f))}
+ try{let cvs=[];for(const f of files){if(parar)break;if(f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name))cvs=cvs.concat(await deVideo(f));else cvs.push(await deImagem(f))}
   if(!cvs.length){status("Não consegui abrir esses arquivos.");return}
   let lidos=[];for(let i=0;i<cvs.length&&!parar;i++){const base=0.2+0.6*i/cvs.length;status(`Lendo os trabalhos… imagem ${i+1} de ${cvs.length}`);
    const t=await ocr(cvs[i],p=>barra(base+0.6*p/cvs.length));lidos=lidos.concat(lerCartoes(t))}
@@ -137,12 +142,12 @@ async function ler(substituir){if(!files.length)return;if(!window.Tesseract){sta
   mesclar(novos,substituir);salvar();barra(1);
   const sem=novos.filter(j=>!temPos(j)).length;
   status(`Pronto: ${novos.length} trabalho${novos.length>1?"s":""} lido${novos.length>1?"s":""}. Rota com ${S.jobs.length} parada${S.jobs.length>1?"s":""}.${sem?`\n${sem} endereço${sem>1?"s":""} não ${sem>1?"foram achados":"foi achado"} no mapa: confira na aba Editar.`:""}\nConfira os dados na aba Editar.`);
-  files=[];$("fl").value="";$("flt").textContent="Escolher prints ou gravação de tela";await tudo();aba("mapa")}
+  files=[];$("fl").value="";$("flv").value="";$("flt").textContent="";await tudo();aba("mapa")}
  catch(e){console.error(e);status(e&&e.message==="video"?"Não consegui abrir essa gravação. Tente mandar prints.":"Deu um erro na leitura. Tente de novo ou mande prints em vez da gravação.")}
  finally{setBusy(false);setTimeout(()=>$("bar").hidden=true,800)}}
 function status(t){$("st").textContent=t}
 function barra(v){$("bar").hidden=false;$("bari").style.width=Math.round(Math.min(1,v)*100)+"%"}
-function setBusy(b){$("bNova").disabled=$("bAdd").disabled=b||!files.length;$("bPara").hidden=!b;$("fl").disabled=b}
+function setBusy(b){$("bNova").disabled=$("bAdd").disabled=b||!files.length;$("bPara").hidden=!b;$("fl").disabled=$("flv").disabled=b}
 
 /* ---------- desenhar o mapa ---------- */
 const tiles={};
@@ -257,7 +262,9 @@ function aba(n){for(const t of ["mapa","msg","ed"]){$(t).hidden=t!==n;$("tb-"+t)
 $("tb-mapa").onclick=()=>aba("mapa");$("tb-msg").onclick=()=>aba("msg");$("tb-ed").onclick=()=>aba("ed");
 async function tudo(ed=true){mensagens();if(ed)editar();await mostrarMapa()}
 $("dt").onchange=()=>{S.data=$("dt").value;salvar();tudo(false)};
-$("fl").onchange=()=>{files=[...$("fl").files];const v=files.filter(f=>f.type.startsWith("video")).length,im=files.length-v;$("flt").textContent=files.length?[im?im+" print"+(im>1?"s":""):"",v?v+" gravação"+(v>1?"ões":""):""].filter(Boolean).join(" + ")+" escolhido"+(files.length>1?"s":""):"Escolher prints ou gravação de tela";setBusy(false)};
+$("flv").onchange=()=>{const v=[...$("flv").files];if(v.length){files=files.filter(f=>!f.type.startsWith("video")&&!/\.(mov|mp4|m4v)$/i.test(f.name)).concat(v)}mostraEscolha()};
+$("fl").onchange=()=>{files=files.filter(f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name)).concat([...$("fl").files]);mostraEscolha()};
+function mostraEscolha(){const ev=f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name);const v=files.filter(ev).length,im=files.length-v;$("flt").textContent=files.length?[im?im+" print"+(im>1?"s":""):"",v?v+" gravação":""].filter(Boolean).join(" + ")+" escolhido"+(files.length>1?"s":""):"";setBusy(false)}
 $("bNova").onclick=()=>ler(true);$("bAdd").onclick=()=>ler(false);$("bPara").onclick=()=>{parar=true;status("Parando…")};
 window.__rota={lerCartoes,juntar,get S(){return S}};
 carregar();if(!S.data)S.data=amanha();$("dt").value=S.data;tudo();

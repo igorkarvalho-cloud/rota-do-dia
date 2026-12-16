@@ -75,7 +75,8 @@ input[type=date],input[type=text],input[type=number],select{width:100%;min-heigh
 <h2 id="t1">Trabalhos</h2>
 <label class="f" for="dt">Dia da rota</label>
 <input type="date" id="dt">
-<label class="file" style="margin-top:10px"><input type="file" id="fl" accept="image/*,video/*" multiple><span id="flt">Escolher prints ou gravação de tela</span></label>
+<div class="two" style="margin-top:10px"><label class="file"><input type="file" id="fl" accept="image/*" multiple><span>Escolher prints</span></label><label class="file"><input type="file" id="flv" accept="video/*"><span>Escolher gravação</span></label></div>
+<div id="flt" class="dica" style="text-align:center"></div>
 <div class="row" style="margin-top:10px">
 <button class="btn" id="bNova" disabled>Criar rota nova</button>
 <button class="btn sec" id="bAdd" disabled>Adicionar à rota</button>
