@@ -259,6 +259,10 @@ $("el").addEventListener("click",e=>{const b=e.target.closest("button[data-a]");
  if(a==="up"&&i>0){[S.jobs[i-1],S.jobs[i]]=[S.jobs[i],S.jobs[i-1]]}else if(a==="down"&&i<S.jobs.length-1){[S.jobs[i+1],S.jobs[i]]=[S.jobs[i],S.jobs[i+1]]}
  else if(a==="del"){if(delPend!==i){delPend=i;b.textContent="Toque de novo para excluir";return}S.jobs.splice(i,1);delPend=-1}
  else if(a==="pin"){abrirPin(i);return}else return;salvar();editar();tudo(false)});
+let limpaT=0;
+$("bLimpa").onclick=()=>{const b=$("bLimpa");if(!limpaT){b.textContent="Toque de novo para apagar tudo";limpaT=setTimeout(()=>{limpaT=0;b.textContent="Limpar tudo"},5000);return}
+ clearTimeout(limpaT);limpaT=0;b.textContent="Limpar tudo";try{localStorage.removeItem("rota-atual");localStorage.removeItem("rota-env")}catch(_){}
+ S={data:amanha(),jobs:[]};files=[];$("fl").value="";$("flv").value="";$("flt").textContent="";$("dt").value=S.data;mapBlob=null;view=null;setBusy(false);tudo();aba("mapa");status("Tudo apagado. O app está limpo para uma rota nova.")};
 $("bOrdem").onclick=()=>{ordenar();salvar();editar();tudo(false);status("Ordem refeita: entregas da manhã primeiro, depois as coletas.")};
 $("bNovo").onclick=()=>{S.jobs.push({num:"",nome:"Novo cliente",tipo:"D",hora:"8:00 AM",tels:[],end:"",bins:0,caixas:{},aviso:"",lat:null,lon:null});salvar();editar();tudo(false);$("el").lastElementChild.scrollIntoView({behavior:"smooth"})};
 let pinI=-1;
