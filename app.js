@@ -215,7 +215,16 @@ async function mostrarMapa(){fecharPop();if(!S.jobs.length){$("mapv").hidden=fal
  const old=$("mimg").src;$("mimg").src=URL.createObjectURL(mapBlob);if(old.startsWith("blob:"))URL.revokeObjectURL(old);
  $("mimg").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
  const m=document.createElement("canvas");m.width=view.MW;m.height=view.H;m.getContext("2d").drawImage(cv,0,0);m.toBlob(b=>{const o=$("pimg").src;$("pimg").src=URL.createObjectURL(b);if(o.startsWith("blob:"))URL.revokeObjectURL(o)},"image/jpeg",.85)}
-function frente(j){return temPos(j)?`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${j.lat},${j.lon}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.end)}`}
+/* abre o Street View virado para a frente do prédio.
+   Ruas numeradas de Manhattan (E/W 00th St): números pares ficam do lado sul da rua e ímpares do lado norte,
+   e a rua corre a ~29° do norte (grade de Manhattan). A câmera fica no meio da rua olhando para o prédio. */
+function frente(j){const q=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.end)}`;if(!temPos(j))return q;
+ const m=String(j.end).match(/^\s*(\d+)[A-Z-]*\s+(E|W|East|West)\.?\s+\d+(st|nd|rd|th)?\s+(St|Street)\b/i);
+ const mh=j.lat>40.70&&j.lat<40.88&&j.lon>-74.02&&j.lon<-73.90;
+ if(!m||!mh)return q;
+ const par=+m[1]%2===0,rua=par?29:209,olhar=par?209:29,d=16/111320,b=rua*Math.PI/180;
+ const la=j.lat+d*Math.cos(b),lo=j.lon+d*Math.sin(b)/Math.cos(j.lat*Math.PI/180);
+ return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la.toFixed(6)},${lo.toFixed(6)}&heading=${olhar}&pitch=8&fov=80`}
 function fecharPop(){}
 $("mimg").addEventListener("click",e=>{if(!view||!view.hits)return;const r=e.currentTarget.getBoundingClientRect(),k=2290/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k;
  const dentro=b=>px>=b.x-8&&px<=b.x+b.w+8&&py>=b.y-8&&py<=b.y+b.h+8;
