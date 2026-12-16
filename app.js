@@ -223,15 +223,15 @@ $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.dat
 const TM=[10,15,20,30,45,60];
 const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const fmt=t=>t.replace(/(\d{3})(\d{3})(\d{4})/,"$1-$2-$3");
-const msg=(s,m)=>`Hello, This is Piece of Cake Bin/Box Service are on the way. Please have a clear path way for ${s.tipo==="D"?"delivery of supplies":"delivery or pickup of supplies"}. Thank you for choosing Piece Of Cake Moving & Storage.
+const msg=(s,m)=>`Hello, this is Piece of Cake Bin/Box Service. We are on the way. Please make sure there is a clear path for the ${s.tipo==="D"?"delivery of your supplies":"pickup of the bins"}. Thank you for choosing Piece of Cake Moving & Storage.
 ${s.tipo==="P"?"\nKindly make sure the bins are completely empty, with no paper or trash inside. We really appreciate it!\n":""}
 Please confirm your address:
 ${s.end}
-Eta: ${m} minutes
+ETA: ${m} minutes
 
 Tips are much appreciated.
 
-Thanks !`;
+Thanks!`;
 function link(nums,txt){const b=encodeURIComponent(txt),ns=nums.map(t=>"+1"+t);if(ns.length===1)return "sms:"+ns[0]+(ios?"&":"?")+"body="+b;return ios?"sms:/open?addresses="+ns.join(",")+"&body="+b:"sms:"+ns.join(",")+"?body="+b}
 let escolha=[];
 function enviados(){try{return JSON.parse(localStorage.getItem("rota-env")||"[]")}catch(_){return []}}
@@ -241,7 +241,7 @@ function mensagens(){const cl=$("cl");if(!S.jobs.length){cl.innerHTML='<div clas
  S.jobs.forEach((s,i)=>{const k=s.tipo==="D"?D:P;if(s.tipo!==last){last=s.tipo;h+=`<div class="sec" style="color:${k}">${s.tipo==="D"?"Entregas":"Coletas"}</div>`}
   const nums=(s.tels||[]).map(([r,t])=>`${esc(r)}: ${fmt(t)}`).join(" · ");
   h+=`<div class="c${env.includes(S.data+chave(s))?" feito":""}" id="c${i}" style="--k:${k}"><button aria-expanded="false" data-i="${i}"><div class="n">${i+1}. ${esc(s.nome)}</div><div class="i">${s.tipo==="D"?"Entrega":"Coleta"} · ${esc(qtd(s))} · ${esc(horaCurta(s.hora))}</div><div class="i">${esc(s.end)}</div><div class="i">${nums||"sem telefone"}</div>${s.aviso?`<div class="i" style="font-weight:700;margin-top:4px">⚠ ${esc(s.aviso)}</div>`:""}</button>
-  <div class="eta">${(s.tels||[]).length>1?`<p>Mandar para:</p><div class="para">${s.tels.map(([r],j)=>`<button data-c="${i}" data-j="${j}" aria-pressed="true">✓ ${esc(r)}</button>`).join("")}</div>`:""}<p>Eta — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
+  <div class="eta">${(s.tels||[]).length>1?`<p>Mandar para:</p><div class="para">${s.tels.map(([r],j)=>`<button data-c="${i}" data-j="${j}" aria-pressed="true">✓ ${esc(r)}</button>`).join("")}</div>`:""}<p>ETA — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
  cl.innerHTML=h;S.jobs.forEach((s,i)=>gEta(i))}
 function gEta(i){const s=S.jobs[i],nums=(s.tels||[]).filter((_,j)=>escolha[i][j]).map(x=>x[1]);$("g"+i).innerHTML=nums.length?TM.map(m=>`<a href="${esc(link(nums,msg(s,m)))}" data-s="${i}" data-m="${m}">${m} min</a>`).join(""):`<p style="grid-column:1/-1">Escolha pelo menos um número.</p>`}
 $("cl").addEventListener("click",e=>{const cl=$("cl");const a=e.target.closest("a[data-s]");
