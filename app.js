@@ -100,7 +100,7 @@ function lerCartoes(texto){
   let resto=ins.replace(/delivery of \d+ (bins|boxes)\s*:?/ig,"").replace(/pick[\s-]*up of \d+ bins/ig,"").replace(/\d+\s*(small|medium|large|wardrobe)?\s*(bins|boxes)/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
   resto=resto.split(/(?<=[.)])\s+/).filter(s=>!/advised|scheduled for|prior to the move|suggested amount|sold to customer/i.test(s)).join(" ").replace(/\s+/g," ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,"").trim();
   resto=resto.replace(/\b(delivery|pick\s*up)\s+of\b/ig," ").split(" ").filter(w=>w&&!/^[^A-Za-z0-9()]+$/.test(w)&&!/^#?\d{1,2}$|\d{6,8}-\d/.test(w)&&!(/^[A-Za-z]{1,2}$/.test(w)&&!/^(no|on|is|to|at|in|of|up|be|my|we|do|it|or|by|if|as|so|am|pm)$/i.test(w))).join(" ").trim();
-  const av=[];if(j.caixa&&/packing paper|tape/i.test(ins))av.push("levar papel e fita");if(resto.length>3)av.push(resto.slice(0,90));j.aviso=av.join("; ");delete j.caixa;
+  const av=[];if(j.caixa&&/packing paper|tape/i.test(ins))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,90));j.aviso=av.join("; ");delete j.caixa;
   out.push(j)});
  return out}
 function lev(a,b){a=a.toLowerCase();b=b.toLowerCase();const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
