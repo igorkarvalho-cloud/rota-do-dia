@@ -16,7 +16,9 @@ function mins(h){const m=String(h||"").match(/(\d{1,2})(?::(\d{2}))?\s*([AaPp])/
 function horaCurta(h){const m=String(h||"").match(/(\d{1,2})(?::(\d{2}))?\s*([AaPp])/);if(!m)return h||"";return m[1]+(m[2]&&m[2]!=="00"?":"+m[2]:"")+" "+m[3].toUpperCase()+"M"}
 const CX=["S","M","L","XL","Wardrobe","Cx"];
 function caixasTxt(c){return Object.entries(c||{}).filter(([,n])=>+n>0).map(([k,n])=>k+":"+n).join(", ")}
-function qtd(j){const a=[];if(+j.bins>0)a.push(j.bins+" bins");const c=caixasTxt(j.caixas);if(c)a.push(c);return a.join(" + ")||"—"}
+function cxTot(c){return Object.values(c||{}).reduce((a,n)=>a+(+n||0),0)}
+function cxLabel(c){const e=Object.entries(c||{}).filter(([,n])=>+n>0);if(!e.length)return "";const t=cxTot(c);if(e.length===1&&e[0][0]!=="Cx")return `${t} caixas ${e[0][0]}`;return `${t} caixas`+(e.length>1?` (${e.map(([k,n])=>k+":"+n).join(", ")})`:"")}
+function qtd(j){const a=[];if(+j.bins>0)a.push(j.bins+" bins");const c=cxLabel(j.caixas);if(c)a.push(c);return a.join(" + ")||"—"}
 function foraHora(j){const m=mins(j.hora);return (j.tipo==="D"&&m!==480)||(j.tipo==="P"&&m!==720)}
 function nm(j){const f=String(j.nome).split(" ")[0];return S.jobs.filter(o=>String(o.nome).split(" ")[0]===f).length>1?j.nome:f}
 
@@ -187,8 +189,11 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
   const txt=(t,sz,c,w,xx,yy,al)=>ops.push(()=>{x.fillStyle=c;x.font=`${w} ${sz}px ${FN}`;x.textAlign=al||"left";x.fillText(t,xx,yy);x.textAlign="left"});
   y+=F(70);txt(`${dia}, ${dt.txt}`,F(74),"#111",800,X,y);y+=F(42);txt("Crew #019 · Piece of Cake",F(34),"#666",600,X,y);y+=F(30);
   /* totais: dois blocos */
-  const ecx=caixasTxt(t.ec),rcx=caixasTxt(t.rc),bh=F(150)+((ecx||rcx)?F(46):0),bw=(PW-F(20))/2,ty=y;
-  ops.push(()=>{for(const [k,c,l,v,cx] of [[0,D,"ENTREGAR",t.eb,ecx],[1,P,"RECOLHER",t.rb,rcx]]){const bx=X+k*(bw+F(20));rr(x,c,bx,ty,bw,bh,F(18));x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.fillText(l,bx+F(24),ty+F(44));x.font=`800 ${F(72)}px ${FN}`;x.fillText(String(v),bx+F(24),ty+F(122));const nw=x.measureText(String(v)).width;x.font=`700 ${F(36)}px ${FN}`;x.fillText(" bins",bx+F(24)+nw,ty+F(122));if(cx){x.font=`700 ${F(30)}px ${FN}`;x.fillText("Caixas "+cx,bx+F(24),ty+F(170))}}});
+  const temCx=cxTot(t.ec)+cxTot(t.rc)>0,bh=F(150)+(temCx?F(96):0),bw=(PW-F(20))/2,ty=y;
+  ops.push(()=>{for(const [k,c,l,v,cx] of [[0,D,"ENTREGAR",t.eb,t.ec],[1,P,"RECOLHER",t.rb,t.rc]]){const bx=X+k*(bw+F(20));rr(x,c,bx,ty,bw,bh,F(18));x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.fillText(l,bx+F(24),ty+F(44));
+    const big=(n,u,yy)=>{x.font=`800 ${F(72)}px ${FN}`;x.fillText(String(n),bx+F(24),yy);const nw=x.measureText(String(n)).width;x.font=`700 ${F(36)}px ${FN}`;x.fillText(" "+u,bx+F(24)+nw,yy);return nw};
+    big(v,"bins",ty+F(122));
+    if(temCx){const ct=cxTot(cx);const nw=big(ct,"caixas",ty+F(212));const det=caixasTxt(cx);if(ct&&det){x.font=`700 ${F(36)}px ${FN}`;const uw=x.measureText(" caixas").width;x.font=`700 ${F(26)}px ${FN}`;const dt2=Object.keys(cx).length===1?Object.keys(cx)[0]:det;x.fillText(dt2,bx+F(24)+nw+uw+F(12),ty+F(212))}}}});
   y+=bh+F(26);
   const rows=[];const lista=(tit,c,arr)=>{if(!arr.length)return;y+=F(68);txt(tit,F(46),c,800,X,y);y+=F(10);
    for(const o of arr){y+=F(68);rows.push({i:o.i,b:{x:X,y:y-F(50),w:PW,h:F(64)}});const yy=y,q=qtd(o.j)+(foraHora(o.j)?" · "+horaCurta(o.j.hora):"");
