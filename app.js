@@ -223,8 +223,8 @@ $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.dat
 const TM=[10,15,20,30,45,60];
 const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const fmt=t=>t.replace(/(\d{3})(\d{3})(\d{4})/,"$1-$2-$3");
-/* frase de fim de ano pela data da rota: 1–25/dez Natal, 26–31/dez Ano Novo */
-function festas(){const [y,mo,d]=(S.data||amanha()).split("-").map(Number);if(mo!==12)return "";return d<=25?"Merry Christmas and Happy New Year! 🎄\n\n":`Happy New Year! Wishing you a wonderful ${y+1}! ✨\n\n`}
+/* frase de fim de ano pela data da rota: 1–25/dez Happy Holidays, 26–31/dez Ano Novo */
+function festas(){const [y,mo,d]=(S.data||amanha()).split("-").map(Number);if(mo!==12)return "";return d<=25?"Happy Holidays and a wonderful New Year! ✨\n\n":`Happy New Year! Wishing you a wonderful ${y+1}! ✨\n\n`}
 const msg=(s,m)=>`Hello, this is Piece of Cake Bin/Box Service. We are on the way. Please make sure there is a clear path for the ${s.tipo==="D"?"delivery of your supplies":"pickup of the bins"}. Thank you for choosing Piece of Cake Moving & Storage.
 ${s.tipo==="P"?"\nKindly make sure the bins are completely empty, with no paper or trash inside. We really appreciate it!\n":""}
 Please confirm your address:
