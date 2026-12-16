@@ -32,7 +32,7 @@ function ordenar(){const A=S.jobs.filter(j=>j.tipo==="D"&&mins(j.hora)<720),Bl=S
 function chave(j){return (j.num||"").replace(/\s/g,"")||String(j.nome||"").toLowerCase().trim()}
 function mesclar(novos,substituir){if(substituir)S.jobs=[];for(const n of novos){const k=chave(n);const i=S.jobs.findIndex(j=>chave(j)===k||(j.nome&&n.nome&&j.nome.toLowerCase()===n.nome.toLowerCase()));if(i<0)S.jobs.push(n);else{const o=S.jobs[i];const manter=o.pinManual&&o.end===n.end;S.jobs[i]={...o,...n,lat:manter?o.lat:n.lat,lon:manter?o.lon:n.lon,pinManual:manter}}}ordenar()}
 function totais(){const t={eb:0,rb:0,ec:{},rc:{}};for(const j of S.jobs){const d=j.tipo==="D";if(d)t.eb+=+j.bins||0;else t.rb+=+j.bins||0;for(const [k,n] of Object.entries(j.caixas||{})){const o=d?t.ec:t.rc;o[k]=(o[k]||0)+(+n||0)}}return t}
-function avisos(){const a=[];for(const j of S.jobs){if(j.aviso)a.push(nm(j)+": "+j.aviso);if(foraHora(j))a.push(nm(j)+": "+(j.tipo==="D"?"entrega":"coleta")+" às "+horaCurta(j.hora));if(!temPos(j))a.push(nm(j)+": endereço não achado no mapa, confira")}const dois=S.jobs.filter(j=>(j.tels||[]).length>1).map(nm);if(dois.length)a.push(dois.join(", ")+": mensagem vai para "+(dois.length>1?"os 2 números de cada":"os 2 números"));return a}
+function avisos(){const a=[];for(const j of S.jobs){const p=[];if(j.aviso)p.push(j.aviso.replace(/^\((.*)\)$/,"$1"));if(foraHora(j))p.push((j.tipo==="D"?"entrega":"coleta")+" às "+horaCurta(j.hora));if(!temPos(j))p.push("endereço não achado no mapa, confira");if(p.length)a.push(nm(j)+": "+p.join("; "))}const dois=S.jobs.filter(j=>(j.tels||[]).length>1).map(nm);if(dois.length)a.push(dois.join(", ")+": mensagem vai para "+(dois.length>1?"os 2 números de cada":"os 2 números"));return a}
 
 /* ---------- guardar no aparelho ---------- */
 function salvar(){S.atualizado=Date.now();try{localStorage.setItem("rota-atual",JSON.stringify(S))}catch(_){}}
@@ -156,7 +156,7 @@ function rr(x,c,a,b,w,h,r){x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.re
 function inter(a,b){const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x),h=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);return w>0&&h>0?w*h:0}
 function wrap(x,t,maxW){const ws=t.split(" "),ls=[];let l="";for(const w of ws){const s=l?l+" "+w:w;if(x.measureText(s).width>maxW&&l){ls.push(l);l=w}else l=s}if(l)ls.push(l);return ls}
 const FN="Inter,system-ui,-apple-system,Helvetica,Arial,sans-serif";
-async function desenhar(){const W=2290,H=1624,MW=1370;const cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
+async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
  x.fillStyle="#f6f6f8";x.fillRect(0,0,W,H);
  const pts=S.jobs.map((j,i)=>({j,i})).filter(o=>temPos(o.j)).map(o=>{const [px,py]=merc(o.j.lat,o.j.lon);return {...o,px,py}});
  let s=1,cx,cy;
@@ -175,17 +175,26 @@ async function desenhar(){const W=2290,H=1624,MW=1370;const cv=document.createEl
  for(const d of dots){x.beginPath();x.arc(d.dx,d.dy,21,0,7);x.fillStyle=d.c;x.fill();x.lineWidth=3;x.strokeStyle="#fff";x.stroke();x.fillStyle="#fff";x.font=`800 22px ${FN}`;x.textAlign="center";x.textBaseline="middle";x.fillText(String(d.i+1),d.dx,d.dy+1);x.textAlign="left";x.textBaseline="alphabetic"}
  x.fillStyle="rgba(255,255,255,.85)";x.fillRect(MW-210,H-30,206,26);x.fillStyle="#333";x.font=`18px ${FN}`;x.fillText("© OpenStreetMap",MW-200,H-11);x.restore();
  const dt=dataBR(S.data||amanha()),t=totais(),av=avisos();const ent=S.jobs.map((j,i)=>({j,i})).filter(o=>o.j.tipo==="D"),col=S.jobs.map((j,i)=>({j,i})).filter(o=>o.j.tipo==="P");
- const X=1406,PW=W-X-36;
- for(const f of [1,.92,.85,.78,.72,.66,.6,.55,.5]){const ops=[];let y=36;const F=n=>Math.round(n*f);
-  const T=(tx,sz,c,w,yy)=>ops.push(()=>{x.fillStyle=c;x.font=`${w} ${sz}px ${FN}`;x.fillText(tx,X,yy)});
-  y+=F(50);T(`Rota — ${dt.dia}, ${dt.txt}`,F(50),"#111",800,y);y+=F(40);T("Crew #019 · Piece of Cake Bin/Box Service",F(27),"#555",500,y);y+=F(22);
-  const ecx=caixasTxt(t.ec),rcx=caixasTxt(t.rc);const tb=y,th=F(48)+F(44)+(ecx||rcx?F(38):0)+F(10);
-  ops.push(()=>{rr(x,"#fff",X,tb,PW,th,14);x.lineWidth=3;x.strokeStyle="#ddd";x.stroke();x.fillStyle="#111";x.font=`800 ${F(30)}px ${FN}`;x.fillText("Totais",X+22,tb+F(42));x.font=`800 ${F(31)}px ${FN}`;x.fillStyle=D;x.fillText(`Entregar: ${t.eb} bins`,X+22,tb+F(86));x.fillStyle=P;const r=`Recolher: ${t.rb} bins`;x.fillText(r,X+PW-22-x.measureText(r).width,tb+F(86));if(ecx||rcx){x.font=`700 ${F(26)}px ${FN}`;if(ecx){x.fillStyle=D;x.fillText("Caixas: "+ecx,X+22,tb+F(124))}if(rcx){x.fillStyle=P;const rt="Caixas: "+rcx;x.fillText(rt,X+PW-22-x.measureText(rt).width,tb+F(124))}}});y+=th+F(20);
-  const lista=(tit,c,arr)=>{if(!arr.length)return;y+=F(58);T(tit,F(34),c,800,y);y+=F(8);for(const o of arr){y+=F(39);T(`${o.i+1}. ${o.j.nome} — ${qtd(o.j)}${foraHora(o.j)?" · "+horaCurta(o.j.hora):""}`,F(29),"#111",700,y)}};
-  lista(ent.every(o=>mins(o.j.hora)<720)?"Entregas (antes do meio-dia)":"Entregas",D,ent);lista("Coletas",P,col);
-  if(av.length){y+=F(26);x.font=`500 ${F(24)}px ${FN}`;const ls=av.flatMap(a=>wrap(x,"• "+a,PW-44));const ab=y,ah=F(52)+ls.length*F(32)+F(14);ops.push(()=>{rr(x,"#fff3c4",X,ab,PW,ah,14);x.lineWidth=3;x.strokeStyle="#e8c25a";x.stroke();x.fillStyle="#7a5600";x.font=`800 ${F(30)}px ${FN}`;x.fillText("Avisos",X+22,ab+F(40));x.fillStyle="#222";x.font=`500 ${F(24)}px ${FN}`;ls.forEach((l,k)=>x.fillText(l,X+22,ab+F(78)+k*F(32)))});y+=ah}
-  if(y<H-150||f===.5){ops.forEach(o=>o());break}}
- rr(x,D,X,H-128,PW,96,14);x.fillStyle="#fff";x.font=`700 28px ${FN}`;x.fillText("Rota e mensagens (abrir no Safari):",X+22,H-88);x.font=`700 26px ${FN}`;x.fillText(APP_URL,X+22,H-50);
+ const X=MW+40,PW=W-X-40,LB=H-150;x.fillStyle="#fff";x.fillRect(MW,0,W-MW,H);
+ const dia=dt.dia[0].toUpperCase()+dt.dia.slice(1);
+ for(const f of [1,.93,.86,.8,.74,.68,.62,.56,.5]){const ops=[];let y=40;const F=n=>Math.round(n*f);
+  const txt=(t,sz,c,w,xx,yy,al)=>ops.push(()=>{x.fillStyle=c;x.font=`${w} ${sz}px ${FN}`;x.textAlign=al||"left";x.fillText(t,xx,yy);x.textAlign="left"});
+  y+=F(62);txt(`${dia}, ${dt.txt}`,F(64),"#111",800,X,y);y+=F(42);txt("Crew #019 · Piece of Cake",F(30),"#666",600,X,y);y+=F(30);
+  /* totais: dois blocos */
+  const ecx=caixasTxt(t.ec),rcx=caixasTxt(t.rc),bh=F(150)+((ecx||rcx)?F(46):0),bw=(PW-F(20))/2,ty=y;
+  ops.push(()=>{for(const [k,c,l,v,cx] of [[0,D,"ENTREGAR",t.eb,ecx],[1,P,"RECOLHER",t.rb,rcx]]){const bx=X+k*(bw+F(20));rr(x,c,bx,ty,bw,bh,F(18));x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.fillText(l,bx+F(24),ty+F(44));x.font=`800 ${F(72)}px ${FN}`;x.fillText(String(v),bx+F(24),ty+F(122));const nw=x.measureText(String(v)).width;x.font=`700 ${F(36)}px ${FN}`;x.fillText(" bins",bx+F(24)+nw,ty+F(122));if(cx){x.font=`700 ${F(30)}px ${FN}`;x.fillText("Caixas "+cx,bx+F(24),ty+F(170))}}});
+  y+=bh+F(26);
+  const lista=(tit,c,arr)=>{if(!arr.length)return;y+=F(68);txt(tit,F(38),c,800,X,y);y+=F(10);
+   for(const o of arr){y+=F(56);const yy=y,q=qtd(o.j)+(foraHora(o.j)?" · "+horaCurta(o.j.hora):"");
+    ops.push(()=>{x.beginPath();x.arc(X+F(22),yy-F(13),F(22),0,7);x.fillStyle=c;x.fill();x.fillStyle="#fff";x.font=`800 ${F(24)}px ${FN}`;x.textAlign="center";x.fillText(String(o.i+1),X+F(22),yy-F(4));x.textAlign="left";
+     x.font=`800 ${F(34)}px ${FN}`;x.fillStyle=c;const qw=x.measureText(q).width;x.textAlign="right";x.fillText(q,X+PW,yy);x.textAlign="left";
+     x.fillStyle="#111";x.font=`700 ${F(36)}px ${FN}`;let nmx=o.j.nome;const maxw=PW-F(60)-qw-F(20);while(x.measureText(nmx).width>maxw&&nmx.length>3)nmx=nmx.slice(0,-2)+"…";x.fillText(nmx,X+F(60),yy)});
+    y+=F(4)}};
+  lista(ent.every(o=>mins(o.j.hora)<720)?"Entregas · antes do meio-dia":"Entregas",D,ent);lista("Coletas",P,col);
+  if(av.length){y+=F(34);x.font=`600 ${F(30)}px ${FN}`;const ls=av.flatMap(a=>wrap(x,"• "+a,PW-F(48)));const ab=y,ah=F(64)+ls.length*F(40)+F(18);
+   ops.push(()=>{rr(x,"#fff4cc",X,ab,PW,ah,F(18));x.fillStyle="#7a5600";x.font=`800 ${F(34)}px ${FN}`;x.fillText("Avisos",X+F(24),ab+F(48));x.fillStyle="#2a2200";x.font=`600 ${F(30)}px ${FN}`;ls.forEach((l,k)=>x.fillText(l,X+F(24),ab+F(92)+k*F(40)))});y+=ah}
+  if(y<LB-10||f===.5){ops.forEach(o=>o());break}}
+ rr(x,"#111",X,H-130,PW,96,18);x.fillStyle="#fff";x.font=`700 26px ${FN}`;x.fillText("Rota e mensagens (abrir no Safari):",X+24,H-90);x.font=`800 30px ${FN}`;x.fillText(APP_URL,X+24,H-52);
  return cv}
 async function mostrarMapa(){if(!S.jobs.length){$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
  $("mapv").hidden=false;$("mapv").textContent="Desenhando o mapa…";const cv=await desenhar();
