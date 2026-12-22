@@ -235,6 +235,19 @@ $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.dat
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}
  const a=document.createElement("a");a.href=URL.createObjectURL(mapBlob);a.download=nome;document.body.append(a);a.click();a.remove()};
 
+/* ---------- previsão do tempo (Open-Meteo) para o dia da rota ---------- */
+const TEMPO=[[[0],"☀️"],[[1,2],"🌤️"],[[3],"☁️"],[[45,48],"🌫️"],[[51,53,55],"🌦️"],[[56,57,66,67],"🧊"],[[61,63,80,81],"🌧️"],[[65,82],"🌧️"],[[71,73,77,85],"🌨️"],[[75,86],"❄️"],[[95,96,99],"⛈️"]];
+function hojeISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+let tempoCache={},tempoPed=0;
+async function previsao(){const el=$("tempo"),ped=++tempoPed;const dia=S.data&&S.data>=hojeISO()?S.data:amanha();
+ const pos=S.jobs.filter(temPos),lat=pos.length?pos.reduce((a,j)=>a+j.lat,0)/pos.length:40.76,lon=pos.length?pos.reduce((a,j)=>a+j.lon,0)/pos.length:-73.97;
+ const k=dia+"|"+lat.toFixed(1)+"|"+lon.toFixed(1);let c=tempoCache[k];
+ if(!c||Date.now()-c.t>18e5){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FNew_York&start_date=${dia}&end_date=${dia}`);if(!r.ok)throw 0;const d=(await r.json()).daily;if(!d||d.temperature_2m_max[0]==null)throw 0;c=tempoCache[k]={t:Date.now(),cod:d.weather_code[0],mx:d.temperature_2m_max[0],mn:d.temperature_2m_min[0],pc:d.precipitation_probability_max[0]}}catch(_){}}
+ if(ped!==tempoPed)return;el.hidden=!c;if(!c)return;
+ const dt=dataBR(dia),ic=(TEMPO.find(t=>t[0].includes(c.cod))||[0,"🌡️"])[1],neve=[56,57,66,67,71,73,75,77,85,86].includes(c.cod)||c.mx<=1,g=v=>Math.round(v)+0;
+ el.innerHTML=`<b>${ic} ${g(c.mx)}° / ${g(c.mn)}°C</b>${esc(dt.dia[0].toUpperCase()+dt.dia.slice(1,3))}${c.pc!=null?` · ${neve?"Neve":"Chuva"} ${c.pc}%`:""}`}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)previsao()});
+
 /* ---------- mensagens ---------- */
 const TM=[10,15,20,30,45,60];
 const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
@@ -306,7 +319,7 @@ $("pimg").addEventListener("click",e=>{const r=e.currentTarget.getBoundingClient
 /* ---------- abas e início ---------- */
 function aba(n){for(const t of ["mapa","msg","ed"]){$(t).hidden=t!==n;$("tb-"+t).setAttribute("aria-selected",t===n)}}
 $("tb-mapa").onclick=()=>aba("mapa");$("tb-msg").onclick=()=>aba("msg");$("tb-ed").onclick=()=>aba("ed");
-async function tudo(ed=true){mensagens();if(ed)editar();await mostrarMapa()}
+async function tudo(ed=true){previsao();mensagens();if(ed)editar();await mostrarMapa()}
 $("dt").onchange=()=>{const old=S.data;if(!$("dt").value){$("dt").value=old;return}dataEscolhida=true;S.data=$("dt").value;try{localStorage.setItem("rota-hist",JSON.stringify(hist().filter(r=>r.data!==old)))}catch(_){}salvar();tudo(false)};
 $("fl").onchange=()=>{files=[...$("fl").files];mostraEscolha()};
 function mostraEscolha(){const ev=f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name);const v=files.filter(ev).length,im=files.length-v;$("flt").textContent=files.length?[im?im+" print"+(im>1?"s":""):"",v?v+" gravação":""].filter(Boolean).join(" + ")+" escolhido"+(files.length>1?"s":""):"";setBusy(false)}
