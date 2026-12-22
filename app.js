@@ -10,7 +10,9 @@ const DIAS = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
 let S = {data:"", jobs:[]}, view = null, files = [], parar = false, mapBlob = null;
 
 /* ---------- datas e textos ---------- */
-function amanha(){const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+/* dia padrão da rota: amanhã; de madrugada e de manhã (antes do meio-dia), hoje */
+let dataEscolhida=false;
+function amanha(){const d=new Date();if(d.getHours()>=12)d.setDate(d.getDate()+1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function dataBR(s){const [y,m,d]=s.split("-").map(Number);const dt=new Date(y,m-1,d);return {dia:DIAS[dt.getDay()],txt:`${String(d).padStart(2,"0")}/${String(m).padStart(2,"0")}/${y}`,arq:`${String(d).padStart(2,"0")}-${String(m).padStart(2,"0")}-${y}`}}
 function mins(h){const m=String(h||"").match(/(\d{1,2})(?::(\d{2}))?\s*([AaPp])/);if(!m)return 480;let x=+m[1]%12;if(/p/i.test(m[3]))x+=12;return x*60+(+(m[2]||0))}
 function horaCurta(h){const m=String(h||"").match(/(\d{1,2})(?::(\d{2}))?\s*([AaPp])/);if(!m)return h||"";return m[1]+(m[2]&&m[2]!=="00"?":"+m[2]:"")+" "+m[3].toUpperCase()+"M"}
@@ -36,7 +38,7 @@ function ordenar(){const A=S.jobs.filter(j=>j.tipo==="D"&&mins(j.hora)<720),Bl=S
 function chave(j){return (j.num||"").replace(/\s/g,"")||String(j.nome||"").toLowerCase().trim()}
 function mesclar(novos,substituir){if(substituir)S.jobs=[];for(const n of novos){const k=chave(n);const i=S.jobs.findIndex(j=>chave(j)===k||(j.nome&&n.nome&&j.nome.toLowerCase()===n.nome.toLowerCase()));if(i<0)S.jobs.push(n);else{const o=S.jobs[i];const manter=o.pinManual&&o.end===n.end;S.jobs[i]={...o,...n,lat:manter?o.lat:n.lat,lon:manter?o.lon:n.lon,pinManual:manter}}}ordenar()}
 function totais(){const t={eb:0,rb:0,ec:{},rc:{}};for(const j of S.jobs){const d=j.tipo==="D";if(d)t.eb+=+j.bins||0;else t.rb+=+j.bins||0;for(const [k,n] of Object.entries(j.caixas||{})){const o=d?t.ec:t.rc;o[k]=(o[k]||0)+(+n||0)}}return t}
-function avisos(){const a=[];for(const j of S.jobs){const p=[];if(j.aviso)p.push(j.aviso.replace(/^\((.*)\)$/,"$1"));if(foraHora(j))p.push((j.tipo==="D"?"entrega":"coleta")+" às "+horaCurta(j.hora));if(!temPos(j))p.push("endereço não achado no mapa, confira");if(p.length)a.push(nm(j)+": "+p.join("; "))}const dois=S.jobs.filter(j=>(j.tels||[]).length>1).map(nm);if(dois.length)a.push(dois.join(", ")+": mensagem vai para "+(dois.length>1?"os 2 números de cada":"os 2 números"));return a}
+function avisos(){const a=[];for(const j of S.jobs){const p=[];if(j.aviso)p.push(j.aviso.replace(/^\((.*)\)$/,"$1"));for(const [r,n] of j.reserva||[])if(!String(j.aviso||"").replace(/\D/g,"").includes(n))p.push("contato reserva: "+r+" "+fmt(n));if(foraHora(j))p.push((j.tipo==="D"?"entrega":"coleta")+" às "+horaCurta(j.hora));if(!temPos(j))p.push("endereço não achado no mapa, confira");if(p.length)a.push(nm(j)+": "+p.join("; "))}const dois=S.jobs.filter(j=>(j.tels||[]).length>1).map(nm);if(dois.length)a.push(dois.join(", ")+": mensagem vai para "+(dois.length>1?"os 2 números de cada":"os 2 números"));return a}
 
 /* ---------- guardar no aparelho ---------- */
 function salvar(){S.atualizado=Date.now();try{localStorage.setItem("rota-atual",JSON.stringify(S))}catch(_){}guardarHist()}
@@ -85,6 +87,11 @@ const LIXO=/^(start a job|inventory|materials|other charges|additional services|
 function limpaNome(l){return l.replace(/assistance/ig,"").replace(/[^A-Za-zÀ-ÿ' .-]/g," ").replace(/\s+/g," ").trim().split(" ").filter(w=>/^[A-ZÀ-Ý][A-Za-zà-ÿ'.-]+$/.test(w)).join(" ").trim()}
 function normEnd(t){t=t.replace(/\s+/g," ").replace(/\s+,/g,",").trim();const z=t.match(/^(.*?\b\d{5})\b/);if(z)t=z[1];
  t=t.replace(/,?\s*New York\s*,?\s*(New York|NY)\s*,?\s*(\d{5})$/i,", New York, NY $2").replace(/,?\s*(Brooklyn|Queens|Bronx|Staten Island|Long Island City|Jersey City|Hoboken)\s*,?\s*(NY|New York|NJ|New Jersey)\s*,?\s*(\d{5})$/i,(m,c,s,z)=>`, ${c}, ${/j/i.test(s)?"NJ":"NY"} ${z}`);return t}
+/* segundo contato escrito nas instruções ("ligue para fulano (404) 555-0100") */
+function acharReserva(ins,tels){const out=[];for(const m of ins.matchAll(/(?:\+?1[\s.-]?)?\(?\b(\d{3})\)?[\s.-]{0,3}(\d{3})[\s.-]{0,3}(\d{4})\b/g)){const n=m[1]+m[2]+m[3];if(tels.some(t=>t[1]===n)||out.some(t=>t[1]===n))continue;
+ const a=ins.slice(0,m.index).match(/([A-ZÀ-Ý][a-zà-ÿ'-]+(?:\s+[A-ZÀ-Ý][a-zà-ÿ'-]+)?)\s*(?:at|on|is)?[\s,:(-]*$/);const nome=a?a[1].split(/\s+/).filter(w=>!/^(call|text|please|phone|cell|contact|number|mobile|tel|or|and|if|my|at)$/i.test(w)).join(" "):"";out.push([nome||"Contato reserva",n])}
+ return out}
+const contatos=j=>[...(j.tels||[]),...(j.reserva||[])];
 function lerCartoes(texto){
  const L=texto.split("\n").map(l=>l.trim()).filter(Boolean);const sv0=[];L.forEach((l,i)=>{if(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/.test(l))sv0.push(i)});
  const ix=sv0.map(i=>{let a=i,nome=false;for(let k=i-1;k>=Math.max(0,i-3);k--){if(/#\s*\d{6,8}\s*-\s*\d/.test(L[k])){a=k;break}if(/^crew/i.test(L[k])&&!nome){a=k;continue}if(!nome&&/^[A-ZÀ-Ý][a-zà-ÿ'.-]+(\s+[A-ZÀ-Ý][A-Za-zà-ÿ'.-]+)+/.test(L[k])&&!/\d/.test(L[k].slice(0,20))){a=k;nome=true;continue}break}return a});
@@ -101,15 +108,16 @@ function lerCartoes(texto){
   const si=seg.findIndex(l=>/special\s*instruct/i.test(l));let ins=si<0?"":seg.slice(si).filter(l=>!LIXO.test(l)&&!/^\d{1,2}:\d{2}/.test(l)).join(" ").replace(/special\s*instructions\s*:?/i,"").replace(/lead\s*comments\s*:?/ig," ");
   {const k=ins.search(/Job Time|Crew\s*I[dD]|Customer\s*phones|Assistance|Total\s*Balance|\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/);if(k>=0)ins=ins.slice(0,k)}
   {const k=ins.search(/start a job|[it]nvent[o0]r|materials|other char|additional serv|previous job|sms sent|active job|dashboard/i);if(k>=0)ins=ins.slice(0,k)}
-  const b=ins.match(/(\d+)\s*bins?\b/i);if(b)j.bins=+b[1];
+  j.reserva=acharReserva(ins,j.tels);
+  const b=ins.match(/(\d+)\s*[-–—]?\s*bins?\b/i);if(b)j.bins=+b[1];
   const cx={};for(const m of ins.matchAll(/\b(small|medium|large|extra\s*large|xl)\s*[:\-]\s*(\d+)/gi)){const k=/extra|xl/i.test(m[1])?"XL":m[1][0].toUpperCase();if(+m[2]>0)cx[k]=(cx[k]||0)+(+m[2])}
   if(!Object.keys(cx).length)for(const m of ins.matchAll(/(\d+)\s*(small|medium|large|wardrobe)\s*box/gi)){const k=/wardrobe/i.test(m[2])?"Wardrobe":m[2][0].toUpperCase();cx[k]=(cx[k]||0)+(+m[1])}
   if(!Object.keys(cx).length&&j.caixa){const m=ins.match(/(\d+)\s*boxes/i);if(m)cx.Cx=+m[1]}
   if(j.caixa)j.bins=Object.keys(cx).length?0:j.bins;j.caixas=cx;
-  let resto=ins.replace(/delivery of \d+ (bins|boxes)\s*:?/ig,"").replace(/pick[\s-]*up of \d+ bins/ig,"").replace(/\d+\s*(small|medium|large|wardrobe)?\s*(bins|boxes)/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
+  let resto=ins.replace(/[‘’`]/g,"'").replace(/delivery of \d+\s*[-–—]?\s*(bins|boxes)\s*:?/ig,"").replace(/pick[\s-]*up of \d+\s*[-–—]?\s*bins/ig,"").replace(/\d+\s*[-–—]?\s*(small|medium|large|wardrobe)?\s*(bins|boxes)/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
   resto=resto.split(/(?<=[.)])\s+/).filter(s=>!/advised|scheduled for|prior to the move|suggested amount|sold to customer/i.test(s)).join(" ").replace(/\s+/g," ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,"").trim();
-  resto=resto.replace(/\b(delivery|pick\s*up)\s+of\b/ig," ").split(" ").filter(w=>w&&!/^[^A-Za-z0-9()]+$/.test(w)&&!/^#?\d{1,2}$|\d{6,8}-\d/.test(w)&&!(/^[A-Za-z]{1,2}$/.test(w)&&!/^(no|on|is|to|at|in|of|up|be|my|we|do|it|or|by|if|as|so|am|pm)$/i.test(w))).join(" ").trim();
-  const av=[];if(j.caixa&&/packing paper|tape/i.test(ins))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,90));j.aviso=av.join("; ");delete j.caixa;
+  resto=resto.replace(/\b(delivery|pick\s*up)\s+of\b/ig," ").split(" ").filter(w=>w&&!/^[^A-Za-z0-9()]+$/.test(w)&&!/^#?\d{1,2}$|\d{6,8}-\d/.test(w)&&!(/^[A-Za-z]{1,2}$/.test(w)&&!/^(no|me|on|is|to|at|in|of|up|be|my|we|do|it|or|by|if|as|so|am|pm)$/i.test(w))).join(" ").trim();
+  const av=[];if(j.caixa&&/packing paper|tape/i.test(ins))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,160));j.aviso=av.join("; ");delete j.caixa;
   out.push(j)});
  return out}
 function lev(a,b){a=a.toLowerCase();b=b.toLowerCase();const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
@@ -121,7 +129,7 @@ function juntar(lista){const gr=[];
  for(const j of lista){const g=gr.find(g=>g.some(o=>o.tels.some(t=>j.tels.some(u=>u[1]===t[1]))||(ruaZip(o.end)&&ruaZip(o.end)===ruaZip(j.end))||parecido(o.nome,j.nome)));if(g)g.push(j);else gr.push([j])}
  const out=[];
  for(const g of gr){const j={num:moda(g.map(o=>o.num)),nome:moda(g.map(o=>o.nome)),tipo:moda(g.map(o=>o.tipo))||"D",hora:moda(g.map(o=>o.hora)),end:moda(g.map(o=>o.end).filter(e=>/\d{5}/.test(e)))||moda(g.map(o=>o.end)),
-   bins:+moda(g.map(o=>o.bins).filter(Boolean))||0,caixas:JSON.parse(moda(g.map(o=>JSON.stringify(o.caixas)).filter(c=>c!=="{}"))||"{}"),aviso:(()=>{const c=new Map();for(const o of g)if(o.aviso)c.set(o.aviso,(c.get(o.aviso)||0)+1);let b="",n=0;for(const [v,k] of c)if(k>n||(k===n&&v.length<b.length)){n=k;b=v}return n>=2||g.length<=2?b:""})(),lat:null,lon:null};
+   bins:+moda(g.map(o=>o.bins).filter(Boolean))||0,caixas:JSON.parse(moda(g.map(o=>JSON.stringify(o.caixas)).filter(c=>c!=="{}"))||"{}"),aviso:(()=>{const c=new Map();for(const o of g)if(o.aviso)c.set(o.aviso,(c.get(o.aviso)||0)+1);let b="",n=0;for(const [v,k] of c)if(k>n||(k===n&&v.length<b.length)){n=k;b=v}return n>=2||g.length<=2?b:""})(),reserva:JSON.parse(moda(g.map(o=>JSON.stringify(o.reserva||[])).filter(c=>c!=="[]"))||"[]"),lat:null,lon:null};
   const vt=new Map();for(const o of g)for(const [r,n] of o.tels){const v=vt.get(n)||{n,r:"",c:0};v.c++;if(r&&!/^Número/.test(r)&&r!==String(o.nome).split(" ")[0])v.r=r;vt.set(n,v)}
   const mx=Math.max(0,...[...vt.values()].map(v=>v.c));let tl=[...vt.values()].filter(v=>v.c>=Math.ceil(mx*0.5)).sort((a,b)=>b.c-a.c);
   tl=tl.filter((v,i)=>!tl.slice(0,i).some(w=>lev(w.n,v.n)<=1));
@@ -148,9 +156,10 @@ async function ler(substituir){if(!files.length)return;if(!window.Tesseract){sta
   if(parar){status("Parado.");return}
   const novos=juntar(lidos);if(!novos.length){status("Não achei trabalhos nessas imagens. Mande prints com os cartões abertos (com o número #, nome e endereço).");return}
   for(let i=0;i<novos.length;i++){status(`Achando os endereços no mapa… ${i+1} de ${novos.length}`);barra(0.8+0.2*i/novos.length);const p=await geo(novos[i].end);if(p){novos[i].lat=p.lat;novos[i].lon=p.lon}}
+  if(substituir&&!dataEscolhida){S.data=amanha();$("dt").value=S.data}dataEscolhida=false;
   mesclar(novos,substituir);salvar();barra(1);
   const sem=novos.filter(j=>!temPos(j)).length;
-  status(`Pronto: ${novos.length} trabalho${novos.length>1?"s":""} lido${novos.length>1?"s":""}. Rota com ${S.jobs.length} parada${S.jobs.length>1?"s":""}.${sem?`\n${sem} endereço${sem>1?"s":""} não ${sem>1?"foram achados":"foi achado"} no mapa: confira na aba Editar.`:""}\nConfira os dados na aba Editar.`);
+  const dr=dataBR(S.data);status(`Pronto para ${dr.dia}, ${dr.txt}: ${novos.length} trabalho${novos.length>1?"s":""} lido${novos.length>1?"s":""}. Rota com ${S.jobs.length} parada${S.jobs.length>1?"s":""}.${sem?`\n${sem} endereço${sem>1?"s":""} não ${sem>1?"foram achados":"foi achado"} no mapa: confira na aba Editar.`:""}\nConfira os dados na aba Editar.`);
   files=[];$("fl").value="";$("flt").textContent="";await tudo();aba("mapa")}
  catch(e){console.error(e);status(e&&e.message==="video"?"Não consegui abrir essa gravação. Tente mandar prints.":"Deu um erro na leitura. Tente de novo ou mande prints em vez da gravação.")}
  finally{setBusy(false);setTimeout(()=>$("bar").hidden=true,800)}}
@@ -189,7 +198,8 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
  const dia=dt.dia[0].toUpperCase()+dt.dia.slice(1);
  for(const f of [1,.93,.86,.8,.74,.68,.62,.56,.5]){const ops=[];let y=40;const F=n=>Math.round(n*f);
   const txt=(t,sz,c,w,xx,yy,al)=>ops.push(()=>{x.fillStyle=c;x.font=`${w} ${sz}px ${FN}`;x.textAlign=al||"left";x.fillText(t,xx,yy);x.textAlign="left"});
-  y+=F(70);txt(`${dia}, ${dt.txt}`,F(74),"#111",800,X,y);y+=F(42);txt("Crew #019 · Piece of Cake",F(34),"#666",600,X,y);y+=F(30);
+  y+=F(70);txt(`${dia}, ${dt.txt}`,F(74),"#111",800,X,y);y+=F(42);txt("Crew #019 · Piece of Cake",F(34),"#666",600,X,y);
+  y+=F(66);{const yy=y;ops.push(()=>{x.font=`800 ${F(52)}px ${FN}`;let xx=X;for(const [t,c] of [[ent.length+" delivery",D],[" and ","#111"],[col.length+" pick up",P]]){x.fillStyle=c;x.fillText(t,xx,yy);xx+=x.measureText(t).width}})}y+=F(30);
   /* totais: dois blocos */
   const ecl=cxLista(t.ec),bh=F(150)+ecl.length*F(88),bw=(PW-F(20))/2,ty=y;
   ops.push(()=>{for(const [k,c,l,v,cl] of [[0,D,"ENTREGAR",t.eb,ecl],[1,P,"RECOLHER",t.rb,[]]]){const bx=X+k*(bw+F(20));rr(x,c,bx,ty,bw,bh,F(18));x.fillStyle="#fff";x.font=`800 ${F(28)}px ${FN}`;x.fillText(l,bx+F(24),ty+F(44));
@@ -236,19 +246,20 @@ Tips are much appreciated.
 ${festas()}Thanks!`;
 function link(nums,txt){const b=encodeURIComponent(txt),ns=nums.map(t=>"+1"+t);if(ns.length===1)return "sms:"+ns[0]+(ios?"&":"?")+"body="+b;return ios?"sms:/open?addresses="+ns.join(",")+"&body="+b:"sms:"+ns.join(",")+"?body="+b}
 let escolha=[];
+const rotulo=(s,j)=>contatos(s)[j][0]+(j>=(s.tels||[]).length&&contatos(s)[j][0]!=="Contato reserva"?" (reserva)":"");
 function enviados(){try{return JSON.parse(localStorage.getItem("rota-env")||"[]")}catch(_){return []}}
 function marcar(k){const e=enviados();if(!e.includes(k)){e.push(k);try{localStorage.setItem("rota-env",JSON.stringify(e.slice(-200)))}catch(_){}}}
 function mensagens(){const cl=$("cl");if(!S.jobs.length){cl.innerHTML='<div class="vazio">Sem clientes ainda.</div>';return}
- const env=enviados();escolha=S.jobs.map(j=>(j.tels||[]).map(()=>true));let h="",last="";
+ const env=enviados();escolha=S.jobs.map(j=>contatos(j).map((_,k)=>k<(j.tels||[]).length));let h="",last="";
  S.jobs.forEach((s,i)=>{const k=s.tipo==="D"?D:P;if(s.tipo!==last){last=s.tipo;h+=`<div class="sec" style="color:${k}">${s.tipo==="D"?"Entregas":"Coletas"}</div>`}
   const nums=(s.tels||[]).map(([r,t])=>`${esc(r)}: ${fmt(t)}`).join(" · ");
-  h+=`<div class="c${env.includes(S.data+chave(s))?" feito":""}" id="c${i}" style="--k:${k}"><button aria-expanded="false" data-i="${i}"><div class="n">${i+1}. ${esc(s.nome)}</div><div class="i">${s.tipo==="D"?"Entrega":"Coleta"} · ${esc(qtd(s))} · ${esc(horaCurta(s.hora))}</div><div class="i">${esc(s.end)}</div><div class="i">${nums||"sem telefone"}</div>${s.aviso?`<div class="i" style="font-weight:700;margin-top:4px">⚠ ${esc(s.aviso)}</div>`:""}</button>
-  <div class="eta">${(s.tels||[]).length>1?`<p>Mandar para:</p><div class="para">${s.tels.map(([r],j)=>`<button data-c="${i}" data-j="${j}" aria-pressed="true">✓ ${esc(r)}</button>`).join("")}</div>`:""}<p>ETA — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
+  h+=`<div class="c${env.includes(S.data+chave(s))?" feito":""}" id="c${i}" style="--k:${k}"><button aria-expanded="false" data-i="${i}"><div class="n">${i+1}. ${esc(s.nome)}</div><div class="i">${s.tipo==="D"?"Entrega":"Coleta"} · ${esc(qtd(s))} · ${esc(horaCurta(s.hora))}</div><div class="i">${esc(s.end)}</div><div class="i">${nums||"sem telefone"}</div>${(s.reserva||[]).map(([r,t])=>`<div class="i">Reserva · ${esc(r)}: ${fmt(t)}</div>`).join("")}${s.aviso?`<div class="i" style="font-weight:700;margin-top:4px">⚠ ${esc(s.aviso)}</div>`:""}</button>
+  <div class="eta">${contatos(s).length>1?`<p>Mandar para:</p><div class="para">${contatos(s).map(([r],j)=>{const on=escolha[i][j];return `<button data-c="${i}" data-j="${j}" aria-pressed="${on}">${on?"✓ ":""}${esc(rotulo(s,j))}</button>`}).join("")}</div>`:""}${(s.reserva||[]).length?`<p>Se o cliente não atender:</p><div class="para">${s.reserva.map(([r,t])=>`<a class="lig" href="tel:+1${esc(t)}">Ligar para ${esc(r)}</a>`).join("")}</div>`:""}<p>ETA — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
  cl.innerHTML=h;S.jobs.forEach((s,i)=>gEta(i))}
-function gEta(i){const s=S.jobs[i],nums=(s.tels||[]).filter((_,j)=>escolha[i][j]).map(x=>x[1]);$("g"+i).innerHTML=nums.length?TM.map(m=>`<a href="${esc(link(nums,msg(s,m)))}" data-s="${i}" data-m="${m}">${m} min</a>`).join(""):`<p style="grid-column:1/-1">Escolha pelo menos um número.</p>`}
+function gEta(i){const s=S.jobs[i],nums=contatos(s).filter((_,j)=>escolha[i][j]).map(x=>x[1]);$("g"+i).innerHTML=nums.length?TM.map(m=>`<a href="${esc(link(nums,msg(s,m)))}" data-s="${i}" data-m="${m}">${m} min</a>`).join(""):`<p style="grid-column:1/-1">Escolha pelo menos um número.</p>`}
 $("cl").addEventListener("click",e=>{const cl=$("cl");const a=e.target.closest("a[data-s]");
- if(a){const i=+a.dataset.s,s=S.jobs[i],ok=$("ok"+i);const quem=s.tels.filter((_,j)=>escolha[i][j]).map(x=>fmt(x[1])).join(" e ");ok.hidden=false;ok.textContent="Abrindo o Mensagens para "+quem+"…";marcar(S.data+chave(s));$("c"+i).classList.add("feito");return}
- const p=e.target.closest("button[data-c]");if(p){const i=+p.dataset.c,j=+p.dataset.j;escolha[i][j]=!escolha[i][j];p.setAttribute("aria-pressed",escolha[i][j]);p.textContent=(escolha[i][j]?"✓ ":"")+S.jobs[i].tels[j][0];gEta(i);return}
+ if(a){const i=+a.dataset.s,s=S.jobs[i],ok=$("ok"+i);const quem=contatos(s).filter((_,j)=>escolha[i][j]).map(x=>fmt(x[1])).join(" e ");ok.hidden=false;ok.textContent="Abrindo o Mensagens para "+quem+"…";marcar(S.data+chave(s));$("c"+i).classList.add("feito");return}
+ const p=e.target.closest("button[data-c]");if(p){const i=+p.dataset.c,j=+p.dataset.j;escolha[i][j]=!escolha[i][j];p.setAttribute("aria-pressed",escolha[i][j]);p.textContent=(escolha[i][j]?"✓ ":"")+rotulo(S.jobs[i],j);gEta(i);return}
  const b=e.target.closest("button[data-i]");if(!b)return;const c=b.parentElement,open=!c.classList.contains("open");for(const o of cl.querySelectorAll(".c.open")){o.classList.remove("open");o.firstElementChild.setAttribute("aria-expanded","false")}if(open){c.classList.add("open");b.setAttribute("aria-expanded","true")}});
 
 /* ---------- editar ---------- */
@@ -259,6 +270,7 @@ function editar(){const el=$("el");if(!S.jobs.length){el.innerHTML='<div class="
  <div class="two"><div><label class="f">Tipo</label><select data-f="tipo"><option value="D"${j.tipo==="D"?" selected":""}>Entrega</option><option value="P"${j.tipo==="P"?" selected":""}>Coleta</option></select></div><div><label class="f">Hora</label><input type="text" data-f="hora" value="${esc(j.hora)}"></div></div>
  <div class="two"><div><label class="f">Bins</label><input type="number" inputmode="numeric" data-f="bins" value="${+j.bins||0}"></div><div><label class="f">Caixas (ex. M:30, L:5)</label><input type="text" data-f="caixas" value="${esc(caixasTxt(j.caixas))}"></div></div>
  <label class="f">Telefones (separe com vírgula)</label><input type="text" inputmode="tel" data-f="tels" value="${esc((j.tels||[]).map(t=>t[1]).join(", "))}">
+ <label class="f">Contato reserva (ex. Ana 212-555-0100)</label><input type="text" data-f="reserva" value="${esc((j.reserva||[]).map(([r,n])=>r+" "+fmt(n)).join(", "))}">
  <label class="f">Endereço</label><input type="text" data-f="end" value="${esc(j.end)}">
  <label class="f">Aviso</label><input type="text" data-f="aviso" value="${esc(j.aviso)}">
  <div class="row" style="margin-top:10px"><button class="btn sec" data-a="pin">${temPos(j)?"Ajustar no mapa":"Marcar no mapa"}</button><button class="btn sec" data-a="del" style="color:${P}">Excluir</button></div></div>`}).join("")}
@@ -267,6 +279,7 @@ $("el").addEventListener("change",async e=>{const f=e.target.dataset.f;if(!f)ret
  if(f==="bins")j.bins=Math.max(0,parseInt(v)||0);
  else if(f==="caixas"){const c={};for(const m of v.matchAll(/([A-Za-z]+)\s*[:=]?\s*(\d+)/g)){const k=CX.find(x=>x.toLowerCase()===m[1].toLowerCase())||m[1].toUpperCase();c[k]=+m[2]}j.caixas=c}
  else if(f==="tels"){const ns=v.split(/[,;]+/).map(t=>t.replace(/\D/g,"").slice(-10)).filter(t=>t.length===10);j.tels=ns.map((n,k)=>[(j.tels||[]).find(t=>t[1]===n)?.[0]||(ns.length>1?"Número "+(k+1):j.nome.split(" ")[0]),n])}
+ else if(f==="reserva")j.reserva=v.split(/[,;]+/).map(t=>[t.replace(/[^A-Za-zÀ-ÿ' ]/g," ").replace(/\s+/g," ").trim()||"Contato reserva",t.replace(/\D/g,"").slice(-10)]).filter(t=>t[1].length===10);
  else if(f==="end"){j.end=v.trim();status("Achando o endereço no mapa…");const p=await geo(j.end);if(p){j.lat=p.lat;j.lon=p.lon;j.pinManual=false;status("Endereço achado.")}else status("Não achei esse endereço. Use \"Marcar no mapa\".")}
  else j[f]=v.trim();salvar();if(f==="nome"||f==="tipo"||f==="end")editar();tudo(false)});
 $("el").addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b)return;const i=+b.closest(".ej").dataset.i,a=b.dataset.a;
@@ -288,7 +301,7 @@ $("pimg").addEventListener("click",e=>{const r=e.currentTarget.getBoundingClient
 function aba(n){for(const t of ["mapa","msg","ed"]){$(t).hidden=t!==n;$("tb-"+t).setAttribute("aria-selected",t===n)}}
 $("tb-mapa").onclick=()=>aba("mapa");$("tb-msg").onclick=()=>aba("msg");$("tb-ed").onclick=()=>aba("ed");
 async function tudo(ed=true){mensagens();if(ed)editar();await mostrarMapa()}
-$("dt").onchange=()=>{const old=S.data;S.data=$("dt").value;try{localStorage.setItem("rota-hist",JSON.stringify(hist().filter(r=>r.data!==old)))}catch(_){}salvar();tudo(false)};
+$("dt").onchange=()=>{const old=S.data;if(!$("dt").value){$("dt").value=old;return}dataEscolhida=true;S.data=$("dt").value;try{localStorage.setItem("rota-hist",JSON.stringify(hist().filter(r=>r.data!==old)))}catch(_){}salvar();tudo(false)};
 $("fl").onchange=()=>{files=[...$("fl").files];mostraEscolha()};
 function mostraEscolha(){const ev=f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name);const v=files.filter(ev).length,im=files.length-v;$("flt").textContent=files.length?[im?im+" print"+(im>1?"s":""):"",v?v+" gravação":""].filter(Boolean).join(" + ")+" escolhido"+(files.length>1?"s":""):"";setBusy(false)}
 $("bNova").onclick=()=>ler(true);$("bAdd").onclick=()=>ler(false);$("bPara").onclick=()=>{parar=true;status("Parando…")};
