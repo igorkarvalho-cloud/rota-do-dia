@@ -326,7 +326,7 @@ const msg=(s,m)=>`Hello, this is Piece of Cake Bin/Box Service. We are on the wa
 ${s.tipo==="P"?"\nKindly make sure the bins are completely empty, with no paper or trash inside. We really appreciate it!\n":""}
 Please confirm your address:
 ${s.end}
-${faltaApto(s)?"\nWe don't have your apartment/unit number. Could you please reply with it?\n\n":""}ETA: ${m} minutes
+${faltaApto(s)?"Apt number?\n\n":""}ETA: ${m} minutes
 
 Tips are much appreciated.
 
