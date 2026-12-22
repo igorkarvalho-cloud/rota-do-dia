@@ -91,6 +91,12 @@ function normEnd(t){t=t.replace(/\s+/g," ").replace(/\s+,/g,",").trim();const z=
 function acharReserva(ins,tels){const out=[];for(const m of ins.matchAll(/(?:\+?1[\s.-]?)?\(?\b(\d{3})\)?[\s.-]{0,3}(\d{3})[\s.-]{0,3}(\d{4})\b/g)){const n=m[1]+m[2]+m[3];if(tels.some(t=>t[1]===n)||out.some(t=>t[1]===n))continue;
  const a=ins.slice(0,m.index).match(/([A-ZÀ-Ý][a-zà-ÿ'-]+(?:\s+[A-ZÀ-Ý][a-zà-ÿ'-]+)?)\s*(?:at|on|is)?[\s,:(-]*$/);const nome=a?a[1].split(/\s+/).filter(w=>!/^(call|text|please|phone|cell|contact|number|mobile|tel|or|and|if|my|at)$/i.test(w)).join(" "):"";out.push([nome||"Contato reserva",n])}
  return out}
+/* quantidade de bins em qualquer escrita: 10 Bins, 10-Bins, 10- bins, 10 bin, 10Bins, 10Bin, 10 x bins, (10) bins, Bins: 10 */
+const SEP="[\\s\\-–—_~.:*x×()|]{0,4}";
+const RB=new RegExp("(?<![\\d-])(\\d{1,3})"+SEP+"(?:plastic\\s*|moving\\s*)?bins?(?![a-z])","i"),RB2=/\bbins?\s*(?:[:=x×(–—-]|qty|quantity)+\s*(\d{1,3})\b(?!-?\d)/i;
+/* o OCR às vezes troca 0 por O e 1 por l ou I */
+function arrumaNum(t){return t.replace(/(^|[\s(])([\dOoIl|]{1,3})(?=[\s\-–—_~.]{0,3}(?:bins?|box(?:es)?)(?![a-z]))/gi,(m,a,n)=>/\d/.test(n)?a+n.replace(/[Oo]/g,"0").replace(/[Il|]/g,"1"):m)}
+function acharBins(t){const m=t.match(RB)||t.match(RB2);return m?+m[1]:0}
 const contatos=j=>[...(j.tels||[]),...(j.reserva||[])];
 function lerCartoes(texto){
  const L=texto.split("\n").map(l=>l.trim()).filter(Boolean);const sv0=[];L.forEach((l,i)=>{if(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/.test(l))sv0.push(i)});
@@ -109,12 +115,12 @@ function lerCartoes(texto){
   {const k=ins.search(/Job Time|Crew\s*I[dD]|Customer\s*phones|Assistance|Total\s*Balance|\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/);if(k>=0)ins=ins.slice(0,k)}
   {const k=ins.search(/start a job|[it]nvent[o0]r|materials|other char|additional serv|previous job|sms sent|active job|dashboard/i);if(k>=0)ins=ins.slice(0,k)}
   j.reserva=acharReserva(ins,j.tels);
-  const b=ins.match(/(\d+)\s*[-–—]?\s*bins?\b/i);if(b)j.bins=+b[1];
+  ins=arrumaNum(ins);j.bins=acharBins(ins);
   const cx={};for(const m of ins.matchAll(/\b(small|medium|large|extra\s*large|xl)\s*[:\-]\s*(\d+)/gi)){const k=/extra|xl/i.test(m[1])?"XL":m[1][0].toUpperCase();if(+m[2]>0)cx[k]=(cx[k]||0)+(+m[2])}
-  if(!Object.keys(cx).length)for(const m of ins.matchAll(/(\d+)\s*(small|medium|large|wardrobe)\s*box/gi)){const k=/wardrobe/i.test(m[2])?"Wardrobe":m[2][0].toUpperCase();cx[k]=(cx[k]||0)+(+m[1])}
-  if(!Object.keys(cx).length&&j.caixa){const m=ins.match(/(\d+)\s*boxes/i);if(m)cx.Cx=+m[1]}
+  if(!Object.keys(cx).length)for(const m of ins.matchAll(/(\d+)[\s\-–—]*(small|medium|large|wardrobe)[\s\-–—]*box/gi)){const k=/wardrobe/i.test(m[2])?"Wardrobe":m[2][0].toUpperCase();cx[k]=(cx[k]||0)+(+m[1])}
+  if(!Object.keys(cx).length&&j.caixa){const m=ins.match(/(\d+)[\s\-–—]*box(?:es)?(?![a-z])/i);if(m)cx.Cx=+m[1]}
   if(j.caixa)j.bins=Object.keys(cx).length?0:j.bins;j.caixas=cx;
-  let resto=ins.replace(/[‘’`]/g,"'").replace(/delivery of \d+\s*[-–—]?\s*(bins|boxes)\s*:?/ig,"").replace(/pick[\s-]*up of \d+\s*[-–—]?\s*bins/ig,"").replace(/\d+\s*[-–—]?\s*(small|medium|large|wardrobe)?\s*(bins|boxes)/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
+  let resto=ins.replace(/[‘’`]/g,"'").replace(/\b(delivery|pick[\s-]*up)\s*(of)?\s*(?=\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(bin|box))/ig,"").replace(/(?<![\d-])\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(plastic|moving|small|medium|large|wardrobe)?[\s\-–—]*(bins?|box(es)?)(?![a-z])\s*[:)]?/ig,"").replace(/\bbins?\s*[:=(–—-]+\s*\d{1,3}\b\)?/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
   resto=resto.split(/(?<=[.)])\s+/).filter(s=>!/advised|scheduled for|prior to the move|suggested amount|sold to customer/i.test(s)).join(" ").replace(/\s+/g," ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,"").trim();
   resto=resto.replace(/\b(delivery|pick\s*up)\s+of\b/ig," ").split(" ").filter(w=>w&&!/^[^A-Za-z0-9()]+$/.test(w)&&!/^#?\d{1,2}$|\d{6,8}-\d/.test(w)&&!(/^[A-Za-z]{1,2}$/.test(w)&&!/^(no|me|on|is|to|at|in|of|up|be|my|we|do|it|or|by|if|as|so|am|pm)$/i.test(w))).join(" ").trim();
   const av=[];if(j.caixa&&/packing paper|tape/i.test(ins))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,160));j.aviso=av.join("; ");delete j.caixa;
