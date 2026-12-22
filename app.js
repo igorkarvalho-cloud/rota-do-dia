@@ -44,6 +44,17 @@ function predio(j){if(!j.end)return "";const {rua,zip}=ruaSemApto(j.end);
  if(o[1]==="central"&&o[2]==="park"&&o[3])p=o.slice(0,4);else if(o[1]==="ave"&&o[2])p=o.slice(0,3);else if(/^[nsew]$/.test(o[1])&&/^\d+$/.test(o[2]||""))p=o.slice(0,3);
  else{const k=o.findIndex((w,i)=>(i>=2&&/^(st|ave|rd|pl|blvd|dr|ln|ct|sq|pkwy|ter|way|slip|plaza)$/.test(w))||(i>=1&&w==="broadway"));if(k>0)p=o.slice(0,k+1+(/^[ns]$/.test(o[k+1]||"")?1:0))}
  p=p||tk(rua);return p.length>1?p.join(" ")+"|"+zip:""}
+/* número do apartamento escrito no endereço ("" se não tiver) */
+const SUF=/^(st|ave|rd|pl|blvd|dr|ln|ct|sq|pkwy|ter|way|slip|plaza)$/;
+function apto(j){if(!j.end)return "";const lim=t=>t.filter(w=>!/^(apt|apartment|unit|suite|ste|no|number|room|rm)$/.test(w));const pt=j.end.split(","),t=tk(pt[0]),n=(predio(j).split("|")[0]||"").split(" ").filter(Boolean).length;
+ let q=n?t.slice(n):[];if(q.length&&SUF.test(q[0])&&!SUF.test(t[n-1]))q=q.slice(1);if(q.length&&/^[ew]$/.test(q[0])&&t[n-1]==="sq")q=q.slice(1);q=lim(q);if(q.length)return q.join(" ").toUpperCase();
+ for(const p of pt.slice(1)){const m=p.trim();if(/^(#|(apt|apartment|unit|suite|ste|fl|floor|ph|penthouse)\b)/i.test(m)||/^(\d{1,4}[a-z]?|[a-z]\d{1,3}|ph\w{0,3})$/i.test(m)){const v=lim(tk(m));if(v.length)return v.join(" ").toUpperCase()}}return ""}
+const faltaApto=j=>!!j.end&&!!predio(j)&&!j.semApto&&!apto(j);
+function porApto(end,a){const p=end.split(",");p[0]=p[0].replace(/\s+(apt|apartment|unit|suite|ste|#)\.?\s*$/i,"").trim()+" Apt "+a;return p.join(",")}
+function salvarApto(i,v){const j=S.jobs[i];v=v.replace(/^\s*(apt|apartment|unit|#)\.?\s*/i,"").replace(/[,\n]/g," ").trim().toUpperCase();if(!v||!faltaApto(j))return;j.end=porApto(j.end,v);salvar();status(`${j.nome}: apartamento ${v} salvo.`);tudo()}
+const campoApto=(j,i)=>faltaApto(j)?`<div class="ap"><span>Nº do apartamento</span><div><input type="text" data-ap="${i}" placeholder="ex. 5B" autocapitalize="characters" autocomplete="off" aria-label="Número do apartamento de ${esc(j.nome)}"><button type="button" data-aps="${i}">Salvar</button><button type="button" data-apn="${i}">Não tem</button></div></div>`:"";
+document.addEventListener("click",e=>{const a=e.target.closest("[data-aps]"),n=e.target.closest("[data-apn]");if(a)salvarApto(+a.dataset.aps,a.parentElement.querySelector("input").value);if(n){const j=S.jobs[+n.dataset.apn];j.semApto=true;salvar();status(`${j.nome}: marcado como endereço sem apartamento.`);tudo()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.ap!==undefined)salvarApto(+e.target.dataset.ap,e.target.value)});
 function mesmoPredio(a,b){const p=predio(a),q=predio(b);if(!p||!q)return false;if(p===q)return true;const [r1,z1]=p.split("|"),[r2,z2]=q.split("|");
  if(r1===r2&&(!z1||!z2))return true;
  return r1.split(" ")[0]===r2.split(" ")[0]&&z1===z2&&temPos(a)&&temPos(b)&&dist(a,b)<0.0001}
@@ -55,7 +66,7 @@ function juntoCom(i){const k=grupos(S.jobs).find(k=>k.includes(i));return k?k.fi
 function predios(){return grupos(S.jobs).map(k=>k.map(o=>`${o+1} ${nm(S.jobs[o])} (${tipoTxt(S.jobs[o])} ${qtd(S.jobs[o])}${foraHora(S.jobs[o])?", "+horaCurta(S.jobs[o].hora):""})`).join(" + ")+" · "+ruaSemApto(S.jobs[k[0]].end).rua)}
 const marca=s=>S.data+chave(s)+s.tipo;
 function chave(j){return (j.num||"").replace(/\s/g,"")||String(j.nome||"").toLowerCase().trim()}
-function mesclar(novos,substituir){if(substituir)S.jobs=[];for(const n of novos){const k=chave(n);const i=S.jobs.findIndex(j=>j.tipo===n.tipo&&(chave(j)===k||j.nome&&n.nome&&j.nome.toLowerCase()===n.nome.toLowerCase()));if(i<0)S.jobs.push(n);else{const o=S.jobs[i];const manter=o.pinManual&&o.end===n.end;S.jobs[i]={...o,...n,lat:manter?o.lat:n.lat,lon:manter?o.lon:n.lon,pinManual:manter}}}ordenar()}
+function mesclar(novos,substituir){if(substituir)S.jobs=[];for(const n of novos){const k=chave(n);const i=S.jobs.findIndex(j=>j.tipo===n.tipo&&(chave(j)===k||j.nome&&n.nome&&j.nome.toLowerCase()===n.nome.toLowerCase()));if(i<0)S.jobs.push(n);else{const o=S.jobs[i];if(o.end&&apto(o)&&!apto(n)&&mesmoPredio(o,n))n.end=o.end;const manter=o.pinManual&&o.end===n.end;S.jobs[i]={...o,...n,lat:manter?o.lat:n.lat,lon:manter?o.lon:n.lon,pinManual:manter}}}ordenar()}
 function totais(){const t={eb:0,rb:0,ec:{},rc:{}};for(const j of S.jobs){const d=j.tipo==="D";if(d)t.eb+=+j.bins||0;else t.rb+=+j.bins||0;for(const [k,n] of Object.entries(j.caixas||{})){const o=d?t.ec:t.rc;o[k]=(o[k]||0)+(+n||0)}}return t}
 function avisos(){const a=[];for(const j of S.jobs){const p=[];if(j.aviso)p.push(j.aviso.replace(/^\((.*)\)$/,"$1"));for(const [r,n] of j.reserva||[])if(!String(j.aviso||"").replace(/\D/g,"").includes(n))p.push("contato reserva: "+r+" "+fmt(n));if(foraHora(j))p.push((j.tipo==="D"?"entrega":"coleta")+" às "+horaCurta(j.hora));if(!temPos(j))p.push("endereço não achado no mapa, confira");if(p.length)a.push(nm(j)+": "+p.join("; "))}const dois=S.jobs.filter(j=>(j.tels||[]).length>1).map(nm);if(dois.length)a.push(dois.join(", ")+": mensagem vai para "+(dois.length>1?"os 2 números de cada":"os 2 números"));return a}
 
@@ -134,6 +145,7 @@ function lerCartoes(texto){
   {const k=ins.search(/Job Time|Crew\s*I[dD]|Customer\s*phones|Assistance|Total\s*Balance|\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/);if(k>=0)ins=ins.slice(0,k)}
   {const k=ins.search(/start a job|[it]nvent[o0]r|materials|other char|additional serv|previous job|sms sent|active job|dashboard/i);if(k>=0)ins=ins.slice(0,k)}
   j.reserva=acharReserva(ins,j.tels);
+  if(faltaApto(j)){const m=ins.match(/(?:\b(?:apt|apartment|unit)\b\.?|#)\s*#?\s*(\d{1,4}[A-Za-z]?|[A-Za-z]\d{1,3}|PH\w{0,3})\b(?![-\d])/i);if(m)j.end=porApto(j.end,m[1].toUpperCase())}
   ins=arrumaNum(ins);j.bins=acharBins(ins);
   const cx={};for(const m of ins.matchAll(/\b(small|medium|large|extra\s*large|xl)\s*[:\-]\s*(\d+)/gi)){const k=/extra|xl/i.test(m[1])?"XL":m[1][0].toUpperCase();if(+m[2]>0)cx[k]=(cx[k]||0)+(+m[2])}
   if(!Object.keys(cx).length)for(const m of ins.matchAll(/(\d+)[\s\-–—]*(small|medium|large|wardrobe)[\s\-–—]*box/gi)){const k=/wardrobe/i.test(m[2])?"Wardrobe":m[2][0].toUpperCase();cx[k]=(cx[k]||0)+(+m[1])}
@@ -162,6 +174,7 @@ function juntar(lista){const gr=[];
   const mx=Math.max(0,...[...vt.values()].map(v=>v.c));let tl=[...vt.values()].filter(v=>v.c>=Math.ceil(mx*0.5)).sort((a,b)=>b.c-a.c);
   tl=tl.filter((v,i)=>!tl.slice(0,i).some(w=>lev(w.n,v.n)<=1));
   j.tels=tl.map((v,i)=>[v.r||(tl.length>1?"Número "+(i+1):(j.nome.split(" ")[0]||"Cliente")),v.n]);
+  if(j.end&&!apto(j)){const c=moda(g.filter(o=>ruaZip(o.end)&&ruaZip(o.end)===ruaZip(j.end)&&apto(o)).map(o=>o.end));if(c)j.end=c}
   if(!j.hora)j.hora=j.tipo==="P"?"12:00 PM":"8:00 AM";
   if(j.nome&&(j.end||j.tels.length)&&!/dashboard|calendar|notification|customer|active job/i.test(j.nome))out.push(j)}
  return out}
@@ -313,7 +326,7 @@ const msg=(s,m)=>`Hello, this is Piece of Cake Bin/Box Service. We are on the wa
 ${s.tipo==="P"?"\nKindly make sure the bins are completely empty, with no paper or trash inside. We really appreciate it!\n":""}
 Please confirm your address:
 ${s.end}
-ETA: ${m} minutes
+${faltaApto(s)?"\nWe don't have your apartment/unit number. Could you please reply with it?\n\n":""}ETA: ${m} minutes
 
 Tips are much appreciated.
 
@@ -345,7 +358,7 @@ function editar(){const el=$("el");if(!S.jobs.length){el.innerHTML='<div class="
  <div class="two"><div><label class="f">Bins</label><input type="number" inputmode="numeric" data-f="bins" value="${+j.bins||0}"></div><div><label class="f">Caixas (ex. M:30, L:5)</label><input type="text" data-f="caixas" value="${esc(caixasTxt(j.caixas))}"></div></div>
  <label class="f">Telefones (separe com vírgula)</label><input type="text" inputmode="tel" data-f="tels" value="${esc((j.tels||[]).map(t=>t[1]).join(", "))}">
  <label class="f">Contato reserva (ex. Ana 212-555-0100)</label><input type="text" data-f="reserva" value="${esc((j.reserva||[]).map(([r,n])=>r+" "+fmt(n)).join(", "))}">
- <label class="f">Endereço</label><input type="text" data-f="end" value="${esc(j.end)}">
+ <label class="f">Endereço</label><input type="text" data-f="end" value="${esc(j.end)}">${campoApto(j,i)}
  <label class="f">Aviso</label><input type="text" data-f="aviso" value="${esc(j.aviso)}">
  <div class="row" style="margin-top:10px"><button class="btn sec" data-a="pin">${temPos(j)?"Ajustar no mapa":"Marcar no mapa"}</button><button class="btn sec" data-a="del" style="color:${P}">Excluir</button></div></div>`}).join("")}
 let delPend=-1;
