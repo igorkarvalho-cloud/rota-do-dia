@@ -64,6 +64,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width
 .hb{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;min-height:56px}
 .hb b{display:block;font-size:17px}.hb span{font-size:14px;color:var(--mut)}.hb.at{border:2px solid var(--a)}
 .jt{background:#0b7a3b;color:#fff;font-weight:800;font-size:14px;border-radius:10px;padding:7px 10px;margin-top:8px}
+.jt.rf{background:#b45309}
 .feito{opacity:.55}
 .ej{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);border-radius:14px;padding:12px;margin-bottom:12px}
 .ej .top{display:flex;gap:8px;align-items:center}
@@ -105,6 +106,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width
 <img id="mimg" alt="Mapa da rota" hidden>
 <div class="row" style="margin-top:10px"><button class="btn" id="bBaixa" hidden>Salvar / compartilhar mapa</button></div>
 <p class="dica" id="mdica" hidden>Para salvar o mapa: toque e segure nele e escolha "Salvar na Fotos".</p>
+<p class="dica" id="ruas" hidden></p>
 <div id="hist"></div>
 </section>
 <section id="msg" role="tabpanel" hidden>
@@ -116,7 +118,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width
 <div class="row" style="margin:10px 0"><button class="btn sec" id="bOrdem">Refazer a ordem automática</button><button class="btn sec" id="bNovo">+ Cliente</button><button class="btn sec" id="bLimpa" style="color:var(--p);border-color:var(--p)">Limpar tudo</button></div>
 <div id="el"></div>
 </section>
-<p class="dica" style="margin-top:28px">Os dados dos clientes ficam guardados só neste celular. Mapa © OpenStreetMap · endereços: NYC GeoSearch · tempo: <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
+<p class="dica" style="margin-top:28px">Nomes e telefones dos clientes ficam só neste celular; o endereço é usado para buscar o mapa e as ruas fechadas. Mapa © OpenStreetMap · endereços: NYC GeoSearch · obras e eventos: NYC Open Data · tempo: <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
 </div>
 <div id="pin" hidden role="dialog" aria-label="Ajustar no mapa">
 <p id="pint">Toque no lugar certo do cliente no mapa.</p>
@@ -124,6 +126,6 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width
 <div class="row" style="margin-top:8px"><button class="btn sec" id="pinx" style="color:#fff;border-color:#fff">Cancelar</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="app.js?v=20261221d" defer></script>
+<script src="app.js?v=20261221e" defer></script>
 </body>
 </html>

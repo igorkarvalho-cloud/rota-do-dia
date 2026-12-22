@@ -37,8 +37,9 @@ function nn(list,from){const r=[],rest=list.slice();let cur=from;while(rest.leng
 function ordenar(){const A=S.jobs.filter(j=>j.tipo==="D"&&mins(j.hora)<720),Bl=S.jobs.filter(j=>!A.includes(j));let [out,cur]=nn(A,null);for(const t of [...new Set(Bl.map(j=>mins(j.hora)))].sort((a,b)=>a-b)){const [r,c]=nn(Bl.filter(j=>mins(j.hora)===t),cur);out=out.concat(r);cur=c}S.jobs=juntos(out)}
 /* mesmo prédio: mesmo número, rua e CEP (ignora o apartamento) */
 const VD="#0b7a3b";
-function predio(j){if(!j.end)return "";const {rua,zip}=ruaSemApto(j.end);const T={saint:"st",west:"w",east:"e",north:"n",south:"s",street:"st",avenue:"ave",av:"ave",road:"rd",place:"pl",boulevard:"blvd",drive:"dr",lane:"ln",court:"ct",square:"sq",parkway:"pkwy",terrace:"ter",first:"1",second:"2",third:"3",fourth:"4",fifth:"5",sixth:"6",seventh:"7",eighth:"8",ninth:"9",tenth:"10",eleventh:"11",twelfth:"12"};
- const tk=t=>t.toLowerCase().replace(/[^a-z0-9 -]/g," ").split(/\s+/).filter(Boolean).map(w=>T[w]||w.replace(/^(\d+)(st|nd|rd|th)$/,"$1"));
+const TR={saint:"st",west:"w",east:"e",north:"n",south:"s",street:"st",avenue:"ave",av:"ave",road:"rd",place:"pl",boulevard:"blvd",drive:"dr",lane:"ln",court:"ct",square:"sq",parkway:"pkwy",terrace:"ter",first:"1",second:"2",third:"3",fourth:"4",fifth:"5",sixth:"6",seventh:"7",eighth:"8",ninth:"9",tenth:"10",eleventh:"11",twelfth:"12"};
+const tk=t=>t.toLowerCase().replace(/[^a-z0-9 -]/g," ").split(/\s+/).filter(Boolean).map(w=>TR[w]||w.replace(/^(\d+)(st|nd|rd|th)$/,"$1"));
+function predio(j){if(!j.end)return "";const {rua,zip}=ruaSemApto(j.end);
  const o=tk(j.end.split(",")[0]);let p=null;if(!/^\d/.test(o[0]||""))return "";
  if(o[1]==="central"&&o[2]==="park"&&o[3])p=o.slice(0,4);else if(o[1]==="ave"&&o[2])p=o.slice(0,3);else if(/^[nsew]$/.test(o[1])&&/^\d+$/.test(o[2]||""))p=o.slice(0,3);
  else{const k=o.findIndex((w,i)=>(i>=2&&/^(st|ave|rd|pl|blvd|dr|ln|ct|sq|pkwy|ter|way|slip|plaza)$/.test(w))||(i>=1&&w==="broadway"));if(k>0)p=o.slice(0,k+1+(/^[ns]$/.test(o[k+1]||"")?1:0))}
@@ -243,12 +244,15 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
   lista(ent.every(o=>mins(o.j.hora)<720)?"Entregas · antes do meio-dia":"Entregas",D,ent);lista("Coletas",P,col);
   if(pr.length){y+=F(34);x.font=`700 ${F(36)}px ${FN}`;const ls=pr.flatMap(a=>wrap(x,"• "+a,PW-F(48)));const ab=y,ah=F(72)+ls.length*F(48)+F(18);
    ops.push(()=>{rr(x,VD,X,ab,PW,ah,F(18));x.fillStyle="#fff";x.font=`800 ${F(40)}px ${FN}`;x.fillText("Mesmo prédio · fazer juntos",X+F(24),ab+F(48));x.font=`700 ${F(36)}px ${FN}`;ls.forEach((l,k)=>x.fillText(l,X+F(24),ab+F(102)+k*F(48)))});y+=ah}
-  if(av.length){y+=F(pr.length?20:34);x.font=`600 ${F(36)}px ${FN}`;const ls=av.flatMap(a=>wrap(x,"• "+a,PW-F(48)));const ab=y,ah=F(72)+ls.length*F(48)+F(18);
+  const rf=S.jobs.flatMap(j=>ruaDe(j).map(t=>nm(j)+": "+t));
+  if(rf.length){y+=F(pr.length?20:34);x.font=`700 ${F(36)}px ${FN}`;const ls=rf.flatMap(a=>wrap(x,"• "+a,PW-F(48)));const ab=y,ah=F(72)+ls.length*F(48)+F(18);
+   ops.push(()=>{rr(x,VR,X,ab,PW,ah,F(18));x.fillStyle="#fff";x.font=`800 ${F(40)}px ${FN}`;x.fillText("Rua pode estar fechada",X+F(24),ab+F(48));x.font=`700 ${F(36)}px ${FN}`;ls.forEach((l,k)=>x.fillText(l,X+F(24),ab+F(102)+k*F(48)))});y+=ah}
+  if(av.length){y+=F(pr.length||rf.length?20:34);x.font=`600 ${F(36)}px ${FN}`;const ls=av.flatMap(a=>wrap(x,"• "+a,PW-F(48)));const ab=y,ah=F(72)+ls.length*F(48)+F(18);
    ops.push(()=>{rr(x,"#fff4cc",X,ab,PW,ah,F(18));x.fillStyle="#7a5600";x.font=`800 ${F(40)}px ${FN}`;x.fillText("Avisos",X+F(24),ab+F(48));x.fillStyle="#2a2200";x.font=`600 ${F(36)}px ${FN}`;ls.forEach((l,k)=>x.fillText(l,X+F(24),ab+F(102)+k*F(48)))});y+=ah}
   if(y<LB-10||f===.5){ops.forEach(o=>o());view.rows=rows;break}}
  rr(x,"#111",X,H-130,PW,96,18);x.fillStyle="#fff";x.font=`700 26px ${FN}`;x.fillText("Rota e mensagens (abrir no Safari):",X+24,H-90);x.font=`800 30px ${FN}`;x.fillText(APP_URL,X+24,H-52);
  return cv}
-async function mostrarMapa(){if(!S.jobs.length){$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
+async function mostrarMapa(){if(!S.jobs.length){$("ruas").hidden=true;$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
  $("mapv").hidden=false;$("mapv").textContent="Desenhando o mapa…";const cv=await desenhar();
  try{mapBlob=await new Promise((r,no)=>{try{cv.toBlob(r,"image/png")}catch(e){no(e)}})}catch(_){mapBlob=null}
  if(!mapBlob){$("mapv").textContent="Não consegui gerar a imagem do mapa (sem internet?).";return}
@@ -271,6 +275,33 @@ async function previsao(){const el=$("tempo"),ped=++tempoPed;const dia=S.data&&S
  const dt=dataBR(dia),ic=(TEMPO.find(t=>t[0].includes(c.cod))||[0,"🌡️"])[1],neve=[56,57,66,67,71,73,75,77,85,86].includes(c.cod)||c.mx<=1,g=v=>Math.round(v)+0;
  el.innerHTML=`<b>${ic} ${g(c.mx)}° / ${g(c.mn)}°C</b>${esc(dt.dia[0].toUpperCase()+dt.dia.slice(1,3))}${c.pc!=null?` · ${neve?"Neve":"Chuva"} ${c.pc}%`:""}`}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)previsao()});
+
+/* ---------- ruas fechadas (dados abertos da prefeitura de NYC, atualizados todo dia) ---------- */
+const NYC="https://data.cityofnewyork.us/resource/";
+const rotaRua=j=>predio(j).split("|")[0].split(" ").slice(1).join(" ");
+const bonito=t=>String(t||"").replace(/\s+/g," ").trim().toLowerCase().replace(/\b[a-z]/g,m=>m.toUpperCase()).replace(/\bStreet\b/g,"St").replace(/\bAvenue\b/g,"Ave").replace(/\bWest (?=\d)/g,"W ").replace(/\bEast (?=\d)/g,"E ");
+function metros(p,a,b){const kx=Math.cos(p[1]*Math.PI/180)*111320,ky=110540,ax=(a[0]-p[0])*kx,ay=(a[1]-p[1])*ky,dx=(b[0]-a[0])*kx,dy=(b[1]-a[1])*ky,q=dx*dx+dy*dy,t=q?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/q)):0;return Math.hypot(ax+t*dx,ay+t*dy)}
+async function pega(ds,where,sel){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(NYC+ds+".json?$limit=5000&$select="+encodeURIComponent(sel)+"&$where="+encodeURIComponent(where),{signal:c.signal});if(!r.ok)throw new Error("ruas "+r.status);return await r.json()}finally{clearTimeout(t)}}
+let RUAS={k:"",t:0,ok:null,m:new Map()};
+const kr=j=>[j.nome,j.tipo,j.lat,j.lon,j.end].join("|");
+const ruaDe=j=>RUAS.m.get(kr(j))||[];
+async function ruas(){const l=S.jobs.filter(temPos),dia=S.data;const k=dia+"#"+l.map(kr).sort().join("#");if(!l.length||(k===RUAS.k&&RUAS.ok&&Date.now()-RUAS.t<18e5))return false;
+ const novo={k,t:Date.now(),ok:true,m:new Map()};
+ try{const [ob,ev]=await Promise.all([
+   pega("i6b5-j7bu",`work_start_date<='${dia}T23:59:59' AND work_end_date>='${dia}T00:00:00' AND (${l.map(j=>`within_circle(the_geom,${(+j.lat).toFixed(6)},${(+j.lon).toFixed(6)},350)`).join(" OR ")})`,"the_geom,onstreetname,fromstreetname,tostreetname,work_end_date"),
+   pega("tvpp-9vvx",`start_date_time<='${dia}T20:00:00' AND end_date_time>='${dia}T07:00:00' AND upper(street_closure_type) like '%STREET CLOSURE%'`,"event_name,event_borough,event_location,start_date_time,end_date_time")]);
+  for(const j of l){const mr=rotaRua(j),ach=new Map();
+   for(const o of ob){if(!o.the_geom)continue;let d=1e9;for(const li of o.the_geom.coordinates)for(let i=1;i<li.length;i++)d=Math.min(d,metros([j.lon,j.lat],li[i-1],li[i]));
+    const mesma=mr&&tk(o.onstreetname).join(" ")===mr;const nivel=(mesma&&d<=60)||d<=(mr?20:30)?2:d<=80?1:0;if(!nivel)continue;
+    const tr=`${bonito(o.onstreetname)}, entre ${bonito(o.fromstreetname)} e ${bonito(o.tostreetname)}`,fim=String(o.work_end_date).slice(0,10),a=ach.get(tr);if(!a||fim>a.fim||nivel>a.nivel)ach.set(tr,{nivel:Math.max(nivel,a?a.nivel:0),fim:a&&a.fim>fim?a.fim:fim})}
+   const res=[...ach].sort((a,b)=>b[1].nivel-a[1].nivel).map(([tr,a])=>`${a.nivel===2?"obra na rua":"obra perto"}: ${tr} (até ${a.fim.slice(8,10)}/${a.fim.slice(5,7)})`);
+   const cid=(j.end.match(/brooklyn|queens|bronx|staten island|long island city/i)||["manhattan"])[0].toLowerCase().replace("long island city","queens");
+   if(mr)for(const e of ev){if(!String(e.event_borough).toLowerCase().includes(cid))continue;for(const m of String(e.event_location).replace(/^[^:]*:\s*/,"").matchAll(/([^,]+?)\s+between\s+([^,]+?)\s+and\s+([^,]+)/gi)){if(tk(m[1]).join(" ")!==mr)continue;const x=`evento na rua: ${bonito(m[1])}, entre ${bonito(m[2])} e ${bonito(m[3])} (confira se é o seu trecho)`;if(!res.includes(x))res.push(x)}}
+   if(res.length)novo.m.set(kr(j),res)}}
+ catch(e){console.warn(e);novo.ok=false}
+ if(k!==S.data+"#"+S.jobs.filter(temPos).map(kr).sort().join("#"))return false;RUAS=novo;
+ const d=new Date(),h=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");$("ruas").hidden=false;$("ruas").textContent=novo.ok?`Ruas checadas às ${h} nos dados da prefeitura (licenças de obra e eventos): ${novo.m.size?novo.m.size+(novo.m.size>1?" paradas com aviso":" parada com aviso"):"nenhum aviso"}. Acidentes e bloqueios de última hora não aparecem aqui.`:"Não consegui checar as ruas fechadas agora. Abra o app de novo para tentar.";return true}
+const VR="#b45309";
 
 /* ---------- mensagens ---------- */
 const TM=[10,15,20,30,45,60];
@@ -296,7 +327,7 @@ function mensagens(){const cl=$("cl");if(!S.jobs.length){cl.innerHTML='<div clas
  const env=enviados();escolha=S.jobs.map(j=>contatos(j).map((_,k)=>k<(j.tels||[]).length));let h="",last="";
  S.jobs.forEach((s,i)=>{const k=s.tipo==="D"?D:P;if(s.tipo!==last){last=s.tipo;h+=`<div class="sec" style="color:${k}">${s.tipo==="D"?"Entregas":"Coletas"}</div>`}
   const nums=(s.tels||[]).map(([r,t])=>`${esc(r)}: ${fmt(t)}`).join(" · ");
-  h+=`<div class="c${env.includes(marca(s))?" feito":""}" id="c${i}" style="--k:${k}"><button aria-expanded="false" data-i="${i}"><div class="n">${i+1}. ${esc(s.nome)}</div><div class="i">${s.tipo==="D"?"Entrega":"Coleta"} · ${esc(qtd(s))} · ${esc(horaCurta(s.hora))}</div><div class="i">${esc(s.end)}</div><div class="i">${nums||"sem telefone"}</div>${(s.reserva||[]).map(([r,t])=>`<div class="i">Reserva · ${esc(r)}: ${fmt(t)}</div>`).join("")}${juntoCom(i)?`<div class="jt">Mesmo prédio: fazer junto com ${esc(juntoCom(i))}</div>`:""}${s.aviso?`<div class="i" style="font-weight:700;margin-top:4px">⚠ ${esc(s.aviso)}</div>`:""}</button>
+  h+=`<div class="c${env.includes(marca(s))?" feito":""}" id="c${i}" style="--k:${k}"><button aria-expanded="false" data-i="${i}"><div class="n">${i+1}. ${esc(s.nome)}</div><div class="i">${s.tipo==="D"?"Entrega":"Coleta"} · ${esc(qtd(s))} · ${esc(horaCurta(s.hora))}</div><div class="i">${esc(s.end)}</div><div class="i">${nums||"sem telefone"}</div>${(s.reserva||[]).map(([r,t])=>`<div class="i">Reserva · ${esc(r)}: ${fmt(t)}</div>`).join("")}${juntoCom(i)?`<div class="jt">Mesmo prédio: fazer junto com ${esc(juntoCom(i))}</div>`:""}${ruaDe(s).length?`<div class="jt rf">Rua pode estar fechada · ${ruaDe(s).map(esc).join("<br>")}</div>`:""}${s.aviso?`<div class="i" style="font-weight:700;margin-top:4px">⚠ ${esc(s.aviso)}</div>`:""}</button>
   <div class="eta">${contatos(s).length>1?`<p>Mandar para:</p><div class="para">${contatos(s).map(([r],j)=>{const on=escolha[i][j];return `<button data-c="${i}" data-j="${j}" aria-pressed="${on}">${on?"✓ ":""}${esc(rotulo(s,j))}</button>`}).join("")}</div>`:""}${(s.reserva||[]).length?`<p>Se o cliente não atender:</p><div class="para">${s.reserva.map(([r,t])=>`<a class="lig" href="tel:+1${esc(t)}">Ligar para ${esc(r)}</a>`).join("")}</div>`:""}<p>ETA — chego em:</p><div class="g" id="g${i}"></div><p class="ok" id="ok${i}" hidden></p></div></div>`});
  cl.innerHTML=h;S.jobs.forEach((s,i)=>gEta(i))}
 function gEta(i){const s=S.jobs[i],nums=contatos(s).filter((_,j)=>escolha[i][j]).map(x=>x[1]);$("g"+i).innerHTML=nums.length?TM.map(m=>`<a href="${esc(link(nums,msg(s,m)))}" data-s="${i}" data-m="${m}">${m} min</a>`).join(""):`<p style="grid-column:1/-1">Escolha pelo menos um número.</p>`}
@@ -343,7 +374,7 @@ $("pimg").addEventListener("click",e=>{const r=e.currentTarget.getBoundingClient
 /* ---------- abas e início ---------- */
 function aba(n){for(const t of ["mapa","msg","ed"]){$(t).hidden=t!==n;$("tb-"+t).setAttribute("aria-selected",t===n)}}
 $("tb-mapa").onclick=()=>aba("mapa");$("tb-msg").onclick=()=>aba("msg");$("tb-ed").onclick=()=>aba("ed");
-async function tudo(ed=true){previsao();mensagens();if(ed)editar();await mostrarMapa()}
+async function tudo(ed=true){previsao();mensagens();if(ed)editar();if(await ruas()&&!document.querySelector("#cl .c.open"))mensagens();await mostrarMapa()}
 $("dt").onchange=()=>{const old=S.data;if(!$("dt").value){$("dt").value=old;return}dataEscolhida=true;S.data=$("dt").value;try{localStorage.setItem("rota-hist",JSON.stringify(hist().filter(r=>r.data!==old)))}catch(_){}salvar();tudo(false)};
 $("fl").onchange=()=>{files=[...$("fl").files];mostraEscolha()};
 function mostraEscolha(){const ev=f=>f.type.startsWith("video")||/\.(mov|mp4|m4v)$/i.test(f.name);const v=files.filter(ev).length,im=files.length-v;$("flt").textContent=files.length?[im?im+" print"+(im>1?"s":""):"",v?v+" gravação":""].filter(Boolean).join(" + ")+" escolhido"+(files.length>1?"s":""):"";setBusy(false)}
