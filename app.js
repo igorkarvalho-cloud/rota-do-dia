@@ -215,6 +215,31 @@ function rr(x,c,a,b,w,h,r){x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.re
 function inter(a,b){const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x),h=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);return w>0&&h>0?w*h:0}
 function wrap(x,t,maxW){const ws=t.split(" "),ls=[];let l="";for(const w of ws){const s=l?l+" "+w:w;if(x.measureText(s).width>maxW&&l){ls.push(l);l=w}else l=s}if(l)ls.push(l);return ls}
 const FN="Inter,system-ui,-apple-system,Helvetica,Arial,sans-serif";
+/* ---------- nomes no mapa: perto do ponto e sempre ligados a ele por uma linha ---------- */
+function toca(a,b,r,f=0){/* a linha a-b passa pela caixa r (com folga f)? */
+ let t0=0,t1=1;const dx=b[0]-a[0],dy=b[1]-a[1];
+ for(const [p,q] of [[-dx,a[0]-r.x+f],[dx,r.x+r.w+f-a[0]],[-dy,a[1]-r.y+f],[dy,r.y+r.h+f-a[1]]]){if(!p){if(q<0)return false;continue}const t=q/p;if(p<0)t0=Math.max(t0,t);else t1=Math.min(t1,t);if(t0>t1)return false}
+ return true}
+function cruza(a,b,c,d){const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0}
+/* linha do ponto até a caixa do nome */
+function linhaDe(d,r){const lim=(v,a,b)=>Math.max(a,Math.min(b,v));return [[d.dx,d.dy],[lim(d.dx,r.x+16,r.x+r.w-16),lim(d.dy,r.y+16,r.y+r.h-16)]]}
+/* bolinhas quase no mesmo lugar: afasta só o bastante para aparecerem as duas */
+function separar(dots,fixos){const M=46;for(let v=0;v<60;v++){let mexeu=false;for(let i=0;i<dots.length;i++)for(let k=i+1;k<dots.length;k++){const a=dots[i],b=dots[k],fa=fixos.has(a),fb=fixos.has(b);if(fa&&fb)continue;let ux=b.dx-a.dx,uy=b.dy-a.dy,l=Math.hypot(ux,uy);if(l>=M-.5)continue;if(l<.5){ux=1;uy=0;l=1e-6}else{ux/=l;uy/=l}const e=M-l,ea=fa?0:fb?e:e/2,eb=e-ea;a.dx-=ux*ea;a.dy-=uy*ea;b.dx+=ux*eb;b.dy+=uy*eb;mexeu=true}if(!mexeu)break}}
+function colocar(dots,fixos,W,H){
+ const bol=dots.map(d=>{const r=fixos.has(d)?31:24;return {x:d.dx-r,y:d.dy-r,w:r*2,h:r*2}});
+ const cand=dots.map((d,i)=>{const out=[];for(const g of [48,64,86,112,144,184,232,290,360,440]){const X=d.bw/2+g,Y=d.bh/2+g,ps=[];
+   for(const f of [0,-.35,.35,-.7,.7,-1,1])ps.push([X,Y*f],[-X,Y*f]);for(const f of [0,-.25,.25,-.5,.5,-.75,.75])ps.push([X*f,-Y],[X*f,Y]);
+   ps.forEach(([ox,oy],k)=>{const r={x:d.dx+ox-d.bw/2,y:d.dy+oy-d.bh/2,w:d.bw,h:d.bh};if(r.x<4||r.x+r.w>W-4||r.y<4||r.y+r.h>H-34)return;
+    const ln=linhaDe(d,r);let c=k*.5+g*2;bol.forEach((b,o)=>{const a=inter(r,b);if(a)c+=2e4+a*20;if(o!==i&&toca(ln[0],ln[1],b))c+=2e4});out.push({r,ln,c})})}
+   if(!out.length)out.push({r:{x:Math.max(4,Math.min(W-4-d.bw,d.dx+30)),y:Math.max(4,Math.min(H-34-d.bh,d.dy-d.bh/2)),w:d.bw,h:d.bh},ln:null,c:0});out.forEach(o=>o.ln=o.ln||linhaDe(d,o.r));return out});
+ const par=(a,b)=>{let c=0;const v=inter({x:a.r.x-5,y:a.r.y-5,w:a.r.w+10,h:a.r.h+10},b.r);if(v)c+=5e4+v*20;if(toca(a.ln[0],a.ln[1],b.r,4))c+=3e4;if(toca(b.ln[0],b.ln[1],a.r,4))c+=3e4;if(cruza(a.ln[0],a.ln[1],b.ln[0],b.ln[1]))c+=2e4;return c};
+ const n=dots.length,ids=dots.map((_,i)=>i);let melhor=null,mc=Infinity;
+ const ordens=[ids,ids.slice().reverse(),ids.slice().sort((a,b)=>dots[a].dy-dots[b].dy),ids.slice().sort((a,b)=>dots[b].dy-dots[a].dy),ids.slice().sort((a,b)=>dots[a].dx-dots[b].dx),ids.slice().sort((a,b)=>dots[b].dx-dots[a].dx)];
+ for(const od of ordens){const e=Array(n).fill(null);
+  for(let v=0;v<8;v++){let mudou=false;for(const i of od){let b=null,bc=Infinity;for(const c of cand[i]){let t=c.c;for(let k=0;k<n&&t<bc;k++)if(k!==i&&e[k])t+=par(c,e[k]);if(t<bc){bc=t;b=c}}if(b!==e[i]){e[i]=b;mudou=true}}if(!mudou)break}
+  let t=0;for(let i=0;i<n;i++){t+=e[i].c;for(let k=i+1;k<n;k++)t+=par(e[i],e[k])}if(t<mc){mc=t;melhor=e}}
+ dots.forEach((d,i)=>{d.box=melhor[i].r;d.linha=melhor[i].ln})}
+
 async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
  x.fillStyle="#f6f6f8";x.fillRect(0,0,W,H);
  const pts=S.jobs.map((j,i)=>({j,i})).filter(o=>temPos(o.j)).map(o=>{const [px,py]=merc(o.j.lat,o.j.lon);return {...o,px,py}});
@@ -225,10 +250,10 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
  x.save();x.beginPath();x.rect(0,0,MW,H);x.clip();x.fillStyle="#aad3df";x.fillRect(0,0,MW,H);
  const ps=[];for(let tx=Math.floor(sx/256);tx<=Math.floor((sx+sw)/256);tx++)for(let ty=Math.floor(sy/256);ty<=Math.floor((sy+sh)/256);ty++)ps.push(tile(tx,ty).then(im=>{if(im)x.drawImage(im,(tx*256-sx)*s,(ty*256-sy)*s,256*s+1,256*s+1)}));
  await Promise.all(ps);
- const placed=[];const dots=pts.map(p=>({...p,dx:(p.px-sx)*s,dy:(p.py-sy)*s}));const gs=grupos(S.jobs).map(k=>k.map(i=>dots.find(d=>d.i===i)).filter(Boolean)).filter(k=>k.length>1);for(const k of gs){const mx=k[0].dx,my=k[0].dy;k.forEach((d,q)=>{d.dx=mx+(q-(k.length-1)/2)*46;d.dy=my})}dots.forEach(d=>placed.push({x:d.dx-24,y:d.dy-24,w:48,h:48}));
- for(const d of dots){d.c=d.j.tipo==="D"?D:P;d.q=qtd(d.j)+(foraHora(d.j)?" · "+horaCurta(d.j.hora):"");x.font=`800 38px ${FN}`;const w1=x.measureText(d.j.nome).width;x.font=`800 34px ${FN}`;const w2=x.measureText(d.q).width;const bw=Math.max(w1,w2)+28,bh=88;
-  let best=null,bo=1e15;for(const dy of [0,-56,56,-100,100,-150,150]){for(const side of [1,-1]){const r={x:side>0?d.dx+30:d.dx-30-bw,y:d.dy-44+dy,w:bw,h:bh};let o=0;if(r.x<4||r.x+bw>MW-4||r.y<4||r.y+bh>H-30)o+=1e9;for(const p of placed)o+=inter(r,p);if(o<bo){bo=o;best=r}if(o===0)break}if(bo===0)break}
-  placed.push(best);d.box=best}
+ const dots=pts.map(p=>({...p,dx:(p.px-sx)*s,dy:(p.py-sy)*s}));const gs=grupos(S.jobs).map(k=>k.map(i=>dots.find(d=>d.i===i)).filter(Boolean)).filter(k=>k.length>1);for(const k of gs){const mx=k[0].dx,my=k[0].dy;k.forEach((d,q)=>{d.dx=mx+(q-(k.length-1)/2)*46;d.dy=my})}const fixos=new Set(gs.flat());separar(dots,fixos);
+ for(const d of dots){d.c=d.j.tipo==="D"?D:P;d.q=qtd(d.j)+(foraHora(d.j)?" · "+horaCurta(d.j.hora):"");x.font=`800 38px ${FN}`;const w1=x.measureText(d.j.nome).width;x.font=`800 34px ${FN}`;const w2=x.measureText(d.q).width;d.bw=Math.max(w1,w2)+28;d.bh=88}
+ colocar(dots,fixos,MW,H);
+ x.lineCap="round";for(const [cor,lw] of [["#fff",11],[null,5]])for(const d of dots){x.beginPath();x.moveTo(...d.linha[0]);x.lineTo(...d.linha[1]);x.lineWidth=lw;x.strokeStyle=cor||d.c;x.stroke()}
  view.hits=dots.map(d=>({i:d.i,b:d.box,x:d.dx,y:d.dy}));
  for(const d of dots){const b=d.box;x.shadowColor="rgba(0,0,0,.25)";x.shadowBlur=6;x.shadowOffsetY=2;rr(x,"#fff",b.x,b.y,b.w,b.h,8);x.shadowColor="transparent";x.shadowBlur=0;x.shadowOffsetY=0;x.lineWidth=4;x.strokeStyle=d.c;rr(x,null,b.x,b.y,b.w,b.h,8);x.stroke();
   x.fillStyle="#111";x.font=`800 38px ${FN}`;x.fillText(d.j.nome,b.x+14,b.y+40);x.fillStyle=d.c;x.font=`800 34px ${FN}`;x.fillText(d.q,b.x+14,b.y+77)}
