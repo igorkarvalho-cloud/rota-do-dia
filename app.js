@@ -419,4 +419,10 @@ function mostraEscolha(){const ev=f=>f.type.startsWith("video")||/\.(mov|mp4|m4v
 $("bNova").onclick=()=>ler(true);$("bAdd").onclick=()=>ler(false);$("bPara").onclick=()=>{parar=true;status("Parando…")};
 window.__rota={lerCartoes,juntar,get S(){return S},get view(){return view}};
 carregar();if(!S.data)S.data=amanha();$("dt").value=S.data;tudo();guardarHist();mostrarHist();
+/* ---------- versão nova: o Safari guarda a página antiga por alguns minutos; aqui o app confere e recarrega sozinho ---------- */
+const VER=(document.querySelector('script[src^="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||"";
+{const v=document.createElement("small");v.style.opacity=".7";v.textContent=" · versão "+VER;document.querySelector("header p").append(v)}
+async function atualizarApp(){if(!VER||!navigator.onLine)return;try{const t=await (await fetch("./",{cache:"reload"})).text();const n=(t.match(/app\.js\?v=(\w+)/)||[])[1];
+ if(!n||n===VER||files.length||!$("bPara").hidden||document.querySelector("#cl .c.open")||sessionStorage.getItem("rota-ver")===n)return;sessionStorage.setItem("rota-ver",n);location.replace("./?v="+n)}catch(_){}}
+atualizarApp();document.addEventListener("visibilitychange",()=>{if(!document.hidden)atualizarApp()});
 }
