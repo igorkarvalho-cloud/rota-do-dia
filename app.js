@@ -310,13 +310,20 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
    ops.push(()=>{rr(x,"#fff4cc",X,ab,PW,ah,F(18));x.fillStyle="#7a5600";x.font=`800 ${F(40)}px ${FN}`;x.fillText("Avisos",X+F(24),ab+F(48));x.fillStyle="#2a2200";x.font=`600 ${F(36)}px ${FN}`;ls.forEach((l,k)=>x.fillText(l,X+F(24),ab+F(102)+k*F(48)))});y+=ah}
   if(y<LB-10||f===.5){ops.forEach(o=>o());view.rows=rows;break}}
  rr(x,"#111",X,H-130,PW,96,18);x.fillStyle="#fff";x.font=`700 26px ${FN}`;x.fillText("Rota e mensagens (abrir no Safari):",X+24,H-90);x.font=`800 30px ${FN}`;x.fillText(APP_URL,X+24,H-52);
+ cv.alvos=[...dots.flatMap(d=>[{j:d.j,b:d.box},{j:d.j,b:{x:d.dx-22,y:d.dy-22,w:44,h:44}}]),...(view.rows||[]).map(o=>({j:S.jobs[o.i],b:o.b}))];
  return cv}
-async function mostrarMapa(){if(!S.jobs.length){$("ruas").hidden=true;$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
+let alvos=null;
+/* tocar no nome (ou no número) no mapa abre a mensagem desse cliente */
+$("mimg").addEventListener("click",e=>{if(!alvos)return;const r=e.currentTarget.getBoundingClientRect(),k=alvos.W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k;let best=null,bd=14*k;
+ for(const a of alvos.l){const dx=Math.max(a.b.x-px,0,px-a.b.x-a.b.w),dy=Math.max(a.b.y-py,0,py-a.b.y-a.b.h),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=a.j}}
+ const i=best?S.jobs.indexOf(best):-1;if(i>=0)abrirMsg(i)});
+function abrirMsg(i){aba("msg");const c=$("c"+i);if(!c)return;if(!c.classList.contains("open"))c.firstElementChild.click();c.scrollIntoView({block:"start"})}
+async function mostrarMapa(){if(!S.jobs.length){$("ruas").hidden=true;$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("mtoque").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
  $("mapv").hidden=false;$("mapv").textContent="Desenhando o mapa…";const cv=await desenhar();
  try{mapBlob=await new Promise((r,no)=>{try{cv.toBlob(r,"image/png")}catch(e){no(e)}})}catch(_){mapBlob=null}
  if(!mapBlob){$("mapv").textContent="Não consegui gerar a imagem do mapa (sem internet?).";return}
- const old=$("mimg").src;$("mimg").src=URL.createObjectURL(mapBlob);if(old.startsWith("blob:"))URL.revokeObjectURL(old);
- $("mimg").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
+ const old=$("mimg").src;$("mimg").src=URL.createObjectURL(mapBlob);alvos={W:cv.width,l:cv.alvos};if(old.startsWith("blob:"))URL.revokeObjectURL(old);
+ $("mimg").hidden=$("mtoque").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
  const m=document.createElement("canvas");m.width=view.MW;m.height=view.H;m.getContext("2d").drawImage(cv,0,0);m.toBlob(b=>{const o=$("pimg").src;$("pimg").src=URL.createObjectURL(b);if(o.startsWith("blob:"))URL.revokeObjectURL(o)},"image/jpeg",.85)}
 $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.data||amanha()).arq+".png";const f=new File([mapBlob],nome,{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}
