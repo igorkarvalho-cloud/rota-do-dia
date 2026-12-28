@@ -127,6 +127,20 @@ const RB=new RegExp("(?<![\\d-])(\\d{1,3})"+SEP+"(?:plastic\\s*|moving\\s*)?bins
 /* o OCR às vezes troca 0 por O e 1 por l ou I */
 function arrumaNum(t){return t.replace(/(^|[\s(])([\dOoIl|]{1,3})(?=[\s\-–—_~.]{0,3}(?:bins?|box(?:es)?)(?![a-z]))/gi,(m,a,n)=>/\d/.test(n)?a+n.replace(/[Oo]/g,"0").replace(/[Il|]/g,"1"):m)}
 function acharBins(t){const m=t.match(RB)||t.match(RB2);return m?+m[1]:0}
+/* caixas em qualquer escrita: 25 med boxes, 5 l boxes, 5 small boxes, 10 lg, 5 x-large, Medium: 30, med boxes: 25 */
+const TAM=[["XL","extra[\\s-]*large|x[\\s-]*large|xlg?"],["Wardrobe","wardrobes?|wrdb"],["S","small|sml|sm|s"],["M","medium|med|md|m"],["L","large|lrg|lg|l"]];
+const TAMS=TAM.map(x=>x[1]).join("|"),TAML="extra[\\s-]*large|x[\\s-]*large|xlg?|wardrobes?|wrdb|small|sml|sm|medium|med|md|large|lrg|lg";
+const tamDe=t=>(TAM.find(x=>new RegExp("^(?:"+x[1]+")$","i").test(t.trim()))||["L"])[0];/* I, | e 1 sozinhos são o "l" mal lido */
+const NCX="(?<![\\w.#/-])\\(?(\\d[\\dOo]{0,2})[\\s\\-–—_~.*x×()]{0,4}?",CXB="\\.?[\\s\\-–—]*(?:sized?[\\s\\-–—]*)?(?:moving\\s*|cardboard\\s*)?box(?:es)?(?![a-z])";
+function acharCaixas(t,solto,letras){const cx={},soma=(k,n)=>{if(n>0)cx[k]=(cx[k]||0)+n},num=n=>+n.replace(/[Oo]/g,"0");
+ const depois=new RegExp("\\b("+(letras?TAMS:TAML)+")\\b\\.?\\s*(?:box(?:es)?\\s*)?[:=–—-]\\s*(\\d{1,3})\\b","gi"),pri=t.match(new RegExp("(\\d[\\s\\-–—x×().]{0,4})?\\b("+(letras?TAMS:TAML)+")\\b(\\.?\\s*(?:box(?:es)?\\s*)?[:=]\\s*\\d)?","i"));
+ /* "Medium: 30": o número vem depois do tamanho */
+ if(pri&&(pri[3]||!pri[1])){const r=t.replace(depois,(m,k,n)=>{soma(tamDe(k),+n);return " "});if(Object.keys(cx).length)return {cx,resto:r}}
+ /* "25 med boxes": o número vem antes */
+ let r=t.replace(new RegExp(NCX+"("+TAMS+")"+CXB+"(?!\\s*[:=]\\s*\\d)","gi"),(m,n,k)=>{soma(tamDe(k),num(n));return " "});
+ r=r.replace(/(?<![\w.#/-])(\d{1,3})\s+[I|!1]\s*box(?:es)?(?![a-z])/g,(m,n)=>{soma("L",+n);return " "});
+ if(solto)r=r.replace(new RegExp(NCX+"("+(letras?TAMS:TAML)+")\\b(?!\\s*[:=]\\s*\\d)","gi"),(m,n,k)=>{soma(tamDe(k),num(n));return " "});
+ return {cx,resto:r}}
 const contatos=j=>[...(j.tels||[]),...(j.reserva||[])];
 function lerCartoes(texto){
  const L=texto.split("\n").map(l=>l.trim()).filter(Boolean);const sv0=[];L.forEach((l,i)=>{if(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/.test(l))sv0.push(i)});
@@ -146,15 +160,13 @@ function lerCartoes(texto){
   {const k=ins.search(/start a job|[it]nvent[o0]r|materials|other char|additional serv|previous job|sms sent|active job|dashboard/i);if(k>=0)ins=ins.slice(0,k)}
   j.reserva=acharReserva(ins,j.tels);
   if(faltaApto(j)){const m=ins.match(/(?:\b(?:apt|apartment|unit)\b\.?|#)\s*#?\s*(\d{1,4}[A-Za-z]?|[A-Za-z]\d{1,3}|PH\w{0,3})\b(?![-\d])/i);if(m)j.end=porApto(j.end,m[1].toUpperCase())}
-  ins=arrumaNum(ins);j.bins=acharBins(ins);
-  const cx={};for(const m of ins.matchAll(/\b(small|medium|large|extra\s*large|xl)\s*[:\-]\s*(\d+)/gi)){const k=/extra|xl/i.test(m[1])?"XL":m[1][0].toUpperCase();if(+m[2]>0)cx[k]=(cx[k]||0)+(+m[2])}
-  if(!Object.keys(cx).length)for(const m of ins.matchAll(/(\d+)[\s\-–—]*(small|medium|large|wardrobe)[\s\-–—]*box/gi)){const k=/wardrobe/i.test(m[2])?"Wardrobe":m[2][0].toUpperCase();cx[k]=(cx[k]||0)+(+m[1])}
+  const ac=acharCaixas(ins,j.caixa),cx=ac.cx,insT=ins;ins=arrumaNum(ac.resto);j.bins=acharBins(ins);
   if(!Object.keys(cx).length&&j.caixa){const m=ins.match(/(\d+)[\s\-–—]*box(?:es)?(?![a-z])/i);if(m)cx.Cx=+m[1]}
-  if(j.caixa)j.bins=Object.keys(cx).length?0:j.bins;j.caixas=cx;
+  if(j.caixa)j.bins=Object.keys(cx).length?0:j.bins;j.caixas=Object.fromEntries(CX.filter(k=>cx[k]).map(k=>[k,cx[k]]));
   let resto=ins.replace(/[‘’`]/g,"'").replace(/\b(delivery|pick[\s-]*up)\s*(of)?\s*(?=\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(bin|box))/ig,"").replace(/(?<![\d-])\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(plastic|moving|small|medium|large|wardrobe)?[\s\-–—]*(bins?|box(es)?)(?![a-z])\s*[:)]?/ig,"").replace(/\bbins?\s*[:=(–—-]+\s*\d{1,3}\b\)?/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
   resto=resto.split(/(?<=[.)])\s+/).filter(s=>!/advised|scheduled for|prior to the move|suggested amount|sold to customer/i.test(s)).join(" ").replace(/\s+/g," ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,"").trim();
   resto=resto.replace(/\b(delivery|pick\s*up)\s+of\b/ig," ").split(" ").filter(w=>w&&!/^[^A-Za-z0-9()]+$/.test(w)&&!/^#?\d{1,2}$|\d{6,8}-\d/.test(w)&&!(/^[A-Za-z]{1,2}$/.test(w)&&!/^(no|me|on|is|to|at|in|of|up|be|my|we|do|it|or|by|if|as|so|am|pm)$/i.test(w))).join(" ").trim();
-  const av=[];if(j.caixa&&/packing paper|tape/i.test(ins))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,160));j.aviso=av.join("; ");delete j.caixa;
+  const av=[];if(j.caixa&&/packing paper|tape/i.test(insT))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,160));j.aviso=av.join("; ");delete j.caixa;
   out.push(j)});
  return out}
 function lev(a,b){a=a.toLowerCase();b=b.toLowerCase();const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
@@ -389,7 +401,7 @@ function editar(){const el=$("el");if(!S.jobs.length){el.innerHTML='<div class="
 let delPend=-1;
 $("el").addEventListener("change",async e=>{const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest(".ej").dataset.i,j=S.jobs[i],v=e.target.value;
  if(f==="bins")j.bins=Math.max(0,parseInt(v)||0);
- else if(f==="caixas"){const c={};for(const m of v.matchAll(/([A-Za-z]+)\s*[:=]?\s*(\d+)/g)){const k=CX.find(x=>x.toLowerCase()===m[1].toLowerCase())||m[1].toUpperCase();c[k]=+m[2]}j.caixas=c}
+ else if(f==="caixas"){const c=/[:=]/.test(v)?{}:acharCaixas(v,true,true).cx;if(!Object.keys(c).length)for(const m of v.matchAll(/([A-Za-z]+)\s*[:=]?\s*(\d+)/g)){const k=CX.find(x=>x.toLowerCase()===m[1].toLowerCase())||m[1].toUpperCase();c[k]=+m[2]}j.caixas=c}
  else if(f==="tels"){const ns=v.split(/[,;]+/).map(t=>t.replace(/\D/g,"").slice(-10)).filter(t=>t.length===10);j.tels=ns.map((n,k)=>[(j.tels||[]).find(t=>t[1]===n)?.[0]||(ns.length>1?"Número "+(k+1):j.nome.split(" ")[0]),n])}
  else if(f==="reserva")j.reserva=v.split(/[,;]+/).map(t=>[t.replace(/[^A-Za-zÀ-ÿ' ]/g," ").replace(/\s+/g," ").trim()||"Contato reserva",t.replace(/\D/g,"").slice(-10)]).filter(t=>t[1].length===10);
  else if(f==="end"){j.end=v.trim();status("Achando o endereço no mapa…");const p=await geo(j.end);if(p){j.lat=p.lat;j.lon=p.lon;j.pinManual=false;status("Endereço achado.")}else status("Não achei esse endereço. Use \"Marcar no mapa\".")}
