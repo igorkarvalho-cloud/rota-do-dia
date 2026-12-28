@@ -112,7 +112,14 @@ async function ocr(canvas,onp){if(!worker){status("Preparando a leitura (só dem
   if(ws.length){if(!wnum){wnum=await Tesseract.createWorker("eng",1);await wnum.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"7"})}
    for(const w of ws){const b=w.bbox,pad=8,cw=b.x1-b.x0+pad*2,ch=b.y1-b.y0+pad*2;const c=document.createElement("canvas");c.width=cw*3;c.height=ch*3;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(rc,b.x0-pad,b.y0-pad,cw,ch,0,0,c.width,c.height);
     const d=(await wnum.recognize(c)).data.text.replace(/\D/g,"");const orig=w.text.match(/[\d\s().-]{9,}/);if(d.length===10&&orig)txt=txt.replace(orig[0].trim(),d)}}}catch(e){console.warn(e)}
+ /* "5 l boxes" costuma ser lido como "51 boxes": se há um espaço de verdade antes do último risco, é 5 Large */
+ try{const ws=r.data.words||[];ws.forEach((w,i)=>{const t=w.text.trim();if(!/^\d{1,2}[1lI|]$/.test(t)||!/^box/i.test((ws[i+1]||{}).text||"")||!espacoAntesDoFim(rc,w.bbox))return;
+   txt=txt.replace(new RegExp("(^|\\s)"+t.replace("|","\\|")+"(?=\\s*box)","im"),"$1"+t.slice(0,-1)+" large")})}catch(e){console.warn(e)}
  return txt}
+/* mede, na imagem, o vão antes do último caractere da palavra */
+function espacoAntesDoFim(c,b){const w=b.x1-b.x0,h=b.y1-b.y0;if(w<4||h<4)return false;const d=c.getContext("2d").getImageData(b.x0,b.y0,w,h).data,tem=[];
+ for(let x=0;x<w;x++){let n=0;for(let y=0;y<h;y++)if(d[(y*w+x)*4]<128)n++;tem.push(n>0)}
+ let x=w-1;while(x>=0&&!tem[x])x--;while(x>=0&&tem[x])x--;let v=0;while(x>=0&&!tem[x]){x--;v++}return x>=0&&v>h*0.36}
 const LIXO=/^(start a job|inventory|materials|other charges|additional services|sms sent|previous job|active job|dashboard|calendar|notification|poc mover app|special forces|assistance)\b/i;
 function limpaNome(l){return l.replace(/assistance/ig,"").replace(/[^A-Za-zÀ-ÿ' .-]/g," ").replace(/\s+/g," ").trim().split(" ").filter(w=>/^[A-ZÀ-Ý][A-Za-zà-ÿ'.-]+$/.test(w)).join(" ").trim()}
 function normEnd(t){t=t.replace(/\s+/g," ").replace(/\s+,/g,",").trim();const z=t.match(/^(.*?\b\d{5})\b/);if(z)t=z[1];
@@ -139,6 +146,8 @@ function acharCaixas(t,solto,letras){const cx={},soma=(k,n)=>{if(n>0)cx[k]=(cx[k
  /* "25 med boxes": o número vem antes */
  let r=t.replace(new RegExp(NCX+"("+TAMS+")"+CXB+"(?!\\s*[:=]\\s*\\d)","gi"),(m,n,k)=>{soma(tamDe(k),num(n));return " "});
  r=r.replace(/(?<![\w.#/-])(\d{1,3})\s+[I|!1]\s*box(?:es)?(?![a-z])/g,(m,n)=>{soma("L",+n);return " "});
+ /* com outros tamanhos na lista, "51 boxes" solto é "5 l boxes" */
+ if(Object.keys(cx).length)r=r.replace(/(?<![\w.#/-])(\d{1,2})[1lI|]\s*box(?:es)?(?![a-z])/g,(m,n)=>{soma("L",+n);return " "});
  if(solto)r=r.replace(new RegExp(NCX+"("+(letras?TAMS:TAML)+")\\b(?!\\s*[:=]\\s*\\d)","gi"),(m,n,k)=>{soma(tamDe(k),num(n));return " "});
  return {cx,resto:r}}
 const contatos=j=>[...(j.tels||[]),...(j.reserva||[])];
@@ -166,7 +175,7 @@ function lerCartoes(texto){
   let resto=ins.replace(/[‘’`]/g,"'").replace(/\b(delivery|pick[\s-]*up)\s*(of)?\s*(?=\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(bin|box))/ig,"").replace(/(?<![\d-])\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(plastic|moving|small|medium|large|wardrobe)?[\s\-–—]*(bins?|box(es)?)(?![a-z])\s*[:)]?/ig,"").replace(/\bbins?\s*[:=(–—-]+\s*\d{1,3}\b\)?/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
   resto=resto.split(/(?<=[.)])\s+/).filter(s=>!/advised|scheduled for|prior to the move|suggested amount|sold to customer/i.test(s)).join(" ").replace(/\s+/g," ").replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,"").trim();
   resto=resto.replace(/\b(delivery|pick\s*up)\s+of\b/ig," ").split(" ").filter(w=>w&&!/^[^A-Za-z0-9()]+$/.test(w)&&!/^#?\d{1,2}$|\d{6,8}-\d/.test(w)&&!(/^[A-Za-z]{1,2}$/.test(w)&&!/^(no|me|on|is|to|at|in|of|up|be|my|we|do|it|or|by|if|as|so|am|pm)$/i.test(w))).join(" ").trim();
-  const av=[];if(j.caixa&&/packing paper|tape/i.test(insT))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,160));j.aviso=av.join("; ");delete j.caixa;
+  const av=[];{const m=j.caixa&&!cx.Cx&&insT.match(/(?<![\w.#/-])(\d{1,3})\s*box(?:es)?(?![a-z])/i),tot=cxTot(cx);if(m&&tot&&+m[1]!==tot&&!/[1]$/.test(m[1]))av.push("conferir caixas: "+m[1]+" sem tamanho")}if(j.caixa&&/packing paper|tape/i.test(insT))av.push("levar papel e fita");resto=resto.replace(/^[(\s]+(?=[^)]*$)/,"").replace(/\(\s*\)/g,"").trim();if((resto.match(/[A-Za-z]{3,}/g)||[]).length>=2)av.push(resto.slice(0,160));j.aviso=av.join("; ");delete j.caixa;
   out.push(j)});
  return out}
 function lev(a,b){a=a.toLowerCase();b=b.toLowerCase();const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
