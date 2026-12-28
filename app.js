@@ -313,17 +313,35 @@ async function desenhar(){const W=2290,H=1624,MW=1240;const cv=document.createEl
  cv.alvos=[...dots.flatMap(d=>[{j:d.j,b:d.box},{j:d.j,b:{x:d.dx-22,y:d.dy-22,w:44,h:44}}]),...(view.rows||[]).map(o=>({j:S.jobs[o.i],b:o.b}))];
  return cv}
 let alvos=null;
+/* zoom só do mapa: a página não aumenta, então as outras telas ficam sempre no tamanho normal */
+const zm={k:1,x:0,y:0,fim:0};
+function zAplica(){const c=$("mz"),im=$("mimg"),w=c.clientWidth,h0=w*(im.naturalHeight/im.naturalWidth||.709);zm.k=Math.max(1,Math.min(7,zm.k));if(zm.k<1.04)zm.k=1;
+ const h=Math.min(h0*zm.k,Math.max(h0,innerHeight*.72));zm.x=Math.min(0,Math.max(w-w*zm.k,zm.x));zm.y=Math.min(0,Math.max(h-h0*zm.k,zm.y));
+ const z=zm.k>1;c.style.height=z?h+"px":"";c.classList.toggle("zoom",z);im.style.transform=z?`translate(${zm.x}px,${zm.y}px) scale(${zm.k})`:"";$("mzx").hidden=!z}
+function zVolta(){zm.k=1;zm.x=zm.y=0;zAplica()}
+{const c=$("mz");let g=null;const pt=t=>{const r=c.getBoundingClientRect();return [t.clientX-r.left,t.clientY-r.top]};
+ const ini=ts=>{if(!ts.length){g=null;return}const a=pt(ts[0]),b=ts.length>1?pt(ts[1]):null;g={n:b?2:1,a,m:b?[(a[0]+b[0])/2,(a[1]+b[1])/2]:a,d:b?Math.hypot(a[0]-b[0],a[1]-b[1]):0,k:zm.k,x:zm.x,y:zm.y,mv:false}};
+ c.addEventListener("touchstart",e=>ini(e.touches),{passive:true});
+ c.addEventListener("touchmove",e=>{if(!g)return;const ts=e.touches;if(ts.length>1){if(e.cancelable)e.preventDefault();if(g.n!==2){ini(ts);return}const a=pt(ts[0]),b=pt(ts[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    zm.k=Math.max(1,Math.min(7,g.k*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(g.d,1)));zm.x=m[0]-(g.m[0]-g.x)*zm.k/g.k;zm.y=m[1]-(g.m[1]-g.y)*zm.k/g.k;g.mv=true;zAplica()}
+  else if(zm.k>1){if(e.cancelable)e.preventDefault();const a=pt(ts[0]);if(!g.mv&&Math.hypot(a[0]-g.a[0],a[1]-g.a[1])<8)return;g.mv=true;zm.x=g.x+a[0]-g.a[0];zm.y=g.y+a[1]-g.a[1];zAplica()}},{passive:false});
+ const fim=e=>{if(g&&g.mv)zm.fim=Date.now();ini(e.touches)};c.addEventListener("touchend",fim);c.addEventListener("touchcancel",fim);
+ $("mzx").onclick=zVolta;addEventListener("resize",()=>{if(zm.k>1&&$("mz").clientWidth)zAplica()});
+ /* se a página já estiver ampliada, deixa a pinça livre para poder diminuir */
+ const livre=e=>(window.visualViewport&&visualViewport.scale>1.01)||(e.target.closest&&e.target.closest("#pin"));
+ for(const t of ["gesturestart","gesturechange"])document.addEventListener(t,e=>{if(!livre(e))e.preventDefault()},{passive:false});
+ document.addEventListener("touchmove",e=>{if(e.touches.length>1&&e.cancelable&&!livre(e))e.preventDefault()},{passive:false})}
 /* tocar no nome (ou no número) no mapa abre a mensagem desse cliente */
-$("mimg").addEventListener("click",e=>{if(!alvos)return;const r=e.currentTarget.getBoundingClientRect(),k=alvos.W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k;let best=null,bd=14*k;
+$("mimg").addEventListener("click",e=>{if(!alvos||Date.now()-zm.fim<350)return;const r=e.currentTarget.getBoundingClientRect(),k=alvos.W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k;let best=null,bd=14*k;
  for(const a of alvos.l){const dx=Math.max(a.b.x-px,0,px-a.b.x-a.b.w),dy=Math.max(a.b.y-py,0,py-a.b.y-a.b.h),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=a.j}}
  const i=best?S.jobs.indexOf(best):-1;if(i>=0)abrirMsg(i)});
 function abrirMsg(i){aba("msg");const c=$("c"+i);if(!c)return;if(!c.classList.contains("open"))c.firstElementChild.click();c.scrollIntoView({block:"start"})}
-async function mostrarMapa(){if(!S.jobs.length){$("ruas").hidden=true;$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';$("mimg").hidden=$("mtoque").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
+async function mostrarMapa(){if(!S.jobs.length){$("ruas").hidden=true;$("mapv").hidden=false;$("mapv").textContent='Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".';zVolta();$("mz").hidden=$("mimg").hidden=$("mtoque").hidden=$("bBaixa").hidden=$("mdica").hidden=true;return}
  $("mapv").hidden=false;$("mapv").textContent="Desenhando o mapa…";const cv=await desenhar();
  try{mapBlob=await new Promise((r,no)=>{try{cv.toBlob(r,"image/png")}catch(e){no(e)}})}catch(_){mapBlob=null}
  if(!mapBlob){$("mapv").textContent="Não consegui gerar a imagem do mapa (sem internet?).";return}
  const old=$("mimg").src;$("mimg").src=URL.createObjectURL(mapBlob);alvos={W:cv.width,l:cv.alvos};if(old.startsWith("blob:"))URL.revokeObjectURL(old);
- $("mimg").hidden=$("mtoque").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
+ $("mz").hidden=$("mimg").hidden=$("mtoque").hidden=false;$("mapv").hidden=true;$("mdica").hidden=false;$("bBaixa").hidden=false;
  const m=document.createElement("canvas");m.width=view.MW;m.height=view.H;m.getContext("2d").drawImage(cv,0,0);m.toBlob(b=>{const o=$("pimg").src;$("pimg").src=URL.createObjectURL(b);if(o.startsWith("blob:"))URL.revokeObjectURL(o)},"image/jpeg",.85)}
 $("bBaixa").onclick=async()=>{if(!mapBlob)return;const nome="Rota-"+dataBR(S.data||amanha()).arq+".png";const f=new File([mapBlob],nome,{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==="AbortError")return}

@@ -42,7 +42,10 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width
 .tabs button{flex:1;min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .vazio{color:var(--mut);text-align:center;padding:24px 8px}
-#mimg{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#mz{position:relative;overflow:hidden;border-radius:12px;touch-action:pan-y}
+#mz.zoom{touch-action:none}
+#mzx{position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#111;color:#fff;font-weight:800;font-size:15px;opacity:.92}
+#mimg{transform-origin:0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #mapa img{width:100%;border-radius:12px;display:block;border:1px solid var(--line)}
 .dica{font-size:14px;color:var(--mut);margin:8px 2px}
 .sec{font-weight:800;font-size:15px;margin:18px 2px 8px}
@@ -105,8 +108,8 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width
 </div>
 <section id="mapa" role="tabpanel">
 <div id="mapv" class="vazio">Ainda não tem rota. Escolha os prints ou a gravação e toque em "Criar rota nova".</div>
-<p class="dica" id="mtoque" hidden>Toque no nome do cliente para mandar a mensagem.</p>
-<img id="mimg" alt="Mapa da rota: toque no nome do cliente para mandar a mensagem" hidden>
+<p class="dica" id="mtoque" hidden>Toque no nome do cliente para mandar a mensagem. Abra com dois dedos no mapa para aumentar.</p>
+<div id="mz" hidden><img id="mimg" alt="Mapa da rota: toque no nome do cliente para mandar a mensagem" hidden><button id="mzx" hidden>Ver mapa inteiro</button></div>
 <div class="row" style="margin-top:10px"><button class="btn" id="bBaixa" hidden>Salvar / compartilhar mapa</button></div>
 <p class="dica" id="mdica" hidden>Para salvar o mapa: toque e segure nele e escolha "Salvar na Fotos".</p>
 <p class="dica" id="ruas" hidden></p>
@@ -129,6 +132,6 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width
 <div class="row" style="margin-top:8px"><button class="btn sec" id="pinx" style="color:#fff;border-color:#fff">Cancelar</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="app.js?v=20261227c" defer></script>
+<script src="app.js?v=20261227d" defer></script>
 </body>
 </html>
