@@ -22,7 +22,7 @@ function cxTot(c){return Object.values(c||{}).reduce((a,n)=>a+(+n||0),0)}
 const CXN={S:"Small",M:"Medium",L:"Large",XL:"XL",Wardrobe:"Wardrobe",Cx:"caixas"};
 function cxLista(c){return Object.entries(c||{}).filter(([,n])=>+n>0).sort((a,b)=>"SMLXLWardrobeCx".indexOf(a[0])-"SMLXLWardrobeCx".indexOf(b[0])).map(([k,n])=>[+n,CXN[k]||k])}
 function cxLabel(c){return cxLista(c).map(([n,k])=>n+" "+k).join(" + ")}
-function qtd(j){const a=[];if(+j.bins>0)a.push(j.bins+" bins");const c=cxLabel(j.caixas);if(c)a.push(c);return a.join(" + ")||"—"}
+function qtd(j){const a=[];if(+j.bins>0)a.push(j.bins+(+j.bins===1?" bin":" bins"));const c=cxLabel(j.caixas);if(c)a.push(c);if(j.extra)a.push(j.extra);return a.join(" + ")||"—"}
 function foraHora(j){const m=mins(j.hora);return (j.tipo==="D"&&m!==480)||(j.tipo==="P"&&m!==720)}
 function nm(j){const f=String(j.nome).split(" ")[0];return S.jobs.filter(o=>String(o.nome).split(" ")[0]===f).length>1?j.nome:f}
 
@@ -150,15 +150,22 @@ function acharCaixas(t,solto,letras){const cx={},soma=(k,n)=>{if(n>0)cx[k]=(cx[k
  if(Object.keys(cx).length)r=r.replace(/(?<![\w.#/-])(\d{1,2})[1lI|]\s*box(?:es)?(?![a-z])/g,(m,n)=>{soma("L",+n);return " "});
  if(solto)r=r.replace(new RegExp(NCX+"("+(letras?TAMS:TAML)+")\\b(?!\\s*[:=]\\s*\\d)","gi"),(m,n,k)=>{soma(tamDe(k),num(n));return " "});
  return {cx,resto:r}}
+/* cartão "Other" do app do trabalho: o que fazer está escrito nas instruções */
+const NPAL={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+const palNum=t=>t.replace(/\b(a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?=\s+(?:(?:empty|plastic|moving|small|medium|large)\s+){0,2}(?:bins?|box(?:es)?|blankets?)\b)/gi,m=>NPAL[m.toLowerCase()]);
+const ehOther=(L,i)=>/\bOther\b\s*\W*$/.test(L[i])&&[i,i-1,i+1].some(k=>/\bcrew\b/i.test(L[k]||""));
+/* só vira entrega quando a descrição fala em entregar e não em buscar */
+const tipoOther=t=>/\b(deliver(y|ing)?|drop[\s-]*off|bring)\b/i.test(t)&&!/\b(pick(ing)?[\s-]*up|collect|retrieve|get back)\b/i.test(t)?"D":"P";
+function acharExtra(t){const m=t.match(/(?:(\d{1,3})\s+)?(?:(?:moving|furniture|some|of|the)\s+)*\bblankets?\b/i);return m?(m[1]?m[1]+" ":"")+(m[1]==="1"?"blanket":"blankets"):""}
 const contatos=j=>[...(j.tels||[]),...(j.reserva||[])];
 function lerCartoes(texto){
- const L=texto.split("\n").map(l=>l.trim()).filter(Boolean);const sv0=[];L.forEach((l,i)=>{if(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/.test(l))sv0.push(i)});
+ const L=texto.split("\n").map(l=>l.trim()).filter(Boolean);const sv0=[];L.forEach((l,i)=>{if(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/.test(l)||ehOther(L,i))sv0.push(i)});
  const ix=sv0.map(i=>{let a=i,nome=false;for(let k=i-1;k>=Math.max(0,i-3);k--){if(/#\s*\d{6,8}\s*-\s*\d/.test(L[k])){a=k;break}if(/^crew/i.test(L[k])&&!nome){a=k;continue}if(!nome&&/^[A-ZÀ-Ý][a-zà-ÿ'.-]+(\s+[A-ZÀ-Ý][A-Za-zà-ÿ'.-]+)+/.test(L[k])&&!/\d/.test(L[k].slice(0,20))){a=k;nome=true;continue}break}return a});
  const out=[];
  ix.forEach((a,k)=>{const seg=L.slice(a,k+1<ix.length?ix[k+1]:L.length);const all=seg.join("\n");
-  const mn=all.match(/#\s*(\d{6,8})\s*-\s*(\d)/);const j={num:"",nome:"",tipo:"D",hora:"",tels:[],end:"",bins:0,caixas:{},aviso:"",lat:null,lon:null};
+  const outro=seg.some((_,i)=>i<6&&ehOther(seg,i));const mn=all.match(/#\s*(\d{6,8})\s*-\s*(\d)/);const j={num:"",nome:"",tipo:"D",hora:"",tels:[],end:"",bins:0,caixas:{},aviso:"",lat:null,lon:null};
   for(let i=0;i<Math.min(seg.length,4);i++){if(/job time/i.test(seg[i]))break;if(/#\s*\d{6}|^crew/i.test(seg[i]))continue;const n=limpaNome(seg[i].replace(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP]).*$/,""));if(n.length>=3){j.nome=n;break}}
-  const sv=all.match(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*Up)/i);if(sv){j.tipo=/pick/i.test(sv[2])?"P":"D";j.caixa=/box/i.test(sv[1])}
+  const sv=all.match(/\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*Up)/i);if(sv&&!outro){j.tipo=/pick/i.test(sv[2])?"P":"D";j.caixa=/box/i.test(sv[1])}
   const h=all.match(/(\d{1,2})\s*[:.]\s*(\d{2})\s*([AP])\s*M/i);if(h)j.hora=`${+h[1]}:${h[2]} ${h[3].toUpperCase()}M`;
   const ci=seg.findIndex(l=>/customer|phones/i.test(l)),ai=seg.findIndex(l=>/^(pickup|pick up|delivery)\s*[:;]/i.test(l)||/\b(pickup|delivery)\s*:/i.test(l));
   const zona=seg.slice(ci<0?0:ci,ai<0?seg.length:ai+1).join("\n");
@@ -167,9 +174,10 @@ function lerCartoes(texto){
   const si=seg.findIndex(l=>/special\s*instruct/i.test(l));let ins=si<0?"":seg.slice(si).filter(l=>!LIXO.test(l)&&!/^\d{1,2}:\d{2}/.test(l)).join(" ").replace(/special\s*instructions\s*:?/i,"").replace(/lead\s*comments\s*:?/ig," ");
   {const k=ins.search(/Job Time|Crew\s*I[dD]|Customer\s*phones|Assistance|Total\s*Balance|\b(Bin|Box)\s*(Delivery|Pick\s*-?\s*U[pP])\b/);if(k>=0)ins=ins.slice(0,k)}
   {const k=ins.search(/start a job|[it]nvent[o0]r|materials|other char|additional serv|previous job|sms sent|active job|dashboard/i);if(k>=0)ins=ins.slice(0,k)}
+  if(outro){j.tipo=tipoOther(ins);j.extra=acharExtra(palNum(ins))}
   j.reserva=acharReserva(ins,j.tels);
   if(faltaApto(j)){const m=ins.match(/(?:\b(?:apt|apartment|unit)\b\.?|#)\s*#?\s*(\d{1,4}[A-Za-z]?|[A-Za-z]\d{1,3}|PH\w{0,3})\b(?![-\d])/i);if(m)j.end=porApto(j.end,m[1].toUpperCase())}
-  const ac=acharCaixas(ins,j.caixa),cx=ac.cx,insT=ins;ins=arrumaNum(ac.resto);j.bins=acharBins(ins);
+  const ac=acharCaixas(ins,j.caixa),cx=ac.cx,insT=ins;ins=arrumaNum(ac.resto);j.bins=acharBins(outro?palNum(ins):ins);
   if(!Object.keys(cx).length&&j.caixa){const m=ins.match(/(\d+)[\s\-–—]*box(?:es)?(?![a-z])/i);if(m)cx.Cx=+m[1]}
   if(j.caixa)j.bins=Object.keys(cx).length?0:j.bins;j.caixas=Object.fromEntries(CX.filter(k=>cx[k]).map(k=>[k,cx[k]]));
   let resto=ins.replace(/[‘’`]/g,"'").replace(/\b(delivery|pick[\s-]*up)\s*(of)?\s*(?=\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(bin|box))/ig,"").replace(/(?<![\d-])\(?\d{1,3}[\s\-–—_~.:*x×()|]{0,4}(plastic|moving|small|medium|large|wardrobe)?[\s\-–—]*(bins?|box(es)?)(?![a-z])\s*[:)]?/ig,"").replace(/\bbins?\s*[:=(–—-]+\s*\d{1,3}\b\)?/ig,"").replace(/(zip ties|paper tags|packing paper|tape|\|)/ig," ").replace(/\b(small|medium|large|extra large|xl)\s*[:\-]\s*\d+/ig,"").replace(/[^\w()'.,:/ -]/g," ");
@@ -190,7 +198,7 @@ function juntar(lista){const gr=[];
   if(g)g.push(j);else gr.push([j])}
  const out=[];
  for(const g of gr){const j={num:moda(g.map(o=>o.num)),nome:moda(g.map(o=>o.nome)),tipo:moda(g.map(o=>o.tipo))||"D",hora:moda(g.map(o=>o.hora)),end:moda(g.map(o=>o.end).filter(e=>/\d{5}/.test(e)))||moda(g.map(o=>o.end)),
-   bins:+moda(g.map(o=>o.bins).filter(Boolean))||0,caixas:JSON.parse(moda(g.map(o=>JSON.stringify(o.caixas)).filter(c=>c!=="{}"))||"{}"),aviso:(()=>{const c=new Map();for(const o of g)if(o.aviso)c.set(o.aviso,(c.get(o.aviso)||0)+1);let b="",n=0;for(const [v,k] of c)if(k>n||(k===n&&v.length<b.length)){n=k;b=v}return n>=2||g.length<=2?b:""})(),reserva:JSON.parse(moda(g.map(o=>JSON.stringify(o.reserva||[])).filter(c=>c!=="[]"))||"[]"),lat:null,lon:null};
+   bins:+moda(g.map(o=>o.bins).filter(Boolean))||0,caixas:JSON.parse(moda(g.map(o=>JSON.stringify(o.caixas)).filter(c=>c!=="{}"))||"{}"),aviso:(()=>{const c=new Map();for(const o of g)if(o.aviso)c.set(o.aviso,(c.get(o.aviso)||0)+1);let b="",n=0;for(const [v,k] of c)if(k>n||(k===n&&v.length<b.length)){n=k;b=v}return n>=2||g.length<=2?b:""})(),extra:moda(g.map(o=>o.extra||"")),reserva:JSON.parse(moda(g.map(o=>JSON.stringify(o.reserva||[])).filter(c=>c!=="[]"))||"[]"),lat:null,lon:null};
   const vt=new Map();for(const o of g)for(const [r,n] of o.tels){const v=vt.get(n)||{n,r:"",c:0};v.c++;if(r&&!/^Número/.test(r)&&r!==String(o.nome).split(" ")[0])v.r=r;vt.set(n,v)}
   const mx=Math.max(0,...[...vt.values()].map(v=>v.c));let tl=[...vt.values()].filter(v=>v.c>=Math.ceil(mx*0.5)).sort((a,b)=>b.c-a.c);
   tl=tl.filter((v,i)=>!tl.slice(0,i).some(w=>lev(w.n,v.n)<=1));
@@ -393,8 +401,10 @@ const ios=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const fmt=t=>t.replace(/(\d{3})(\d{3})(\d{4})/,"$1-$2-$3");
 /* frase de fim de ano pela data da rota: 1–25/dez Happy Holidays, 26–31/dez Ano Novo */
 function festas(){const [y,mo,d]=(S.data||amanha()).split("-").map(Number);if(mo!==12)return "";return d<=25?"Happy Holidays and a wonderful New Year! ✨\n\n":`Happy New Year! Wishing you a wonderful ${y+1}! ✨\n\n`}
-const msg=(s,m)=>`Hello, this is Piece of Cake Bin/Box Service. We are on the way. Please make sure there is a clear path for the ${s.tipo==="D"?"delivery of your supplies":"pickup of the bins"}. Thank you for choosing Piece of Cake Moving & Storage.
-${s.tipo==="P"?"\nKindly make sure the bins are completely empty, with no paper or trash inside. We really appreciate it!\n":""}
+/* no "Other" a mensagem diz o que vamos buscar: "pickup of the bin and blankets" */
+const coisas=s=>s.extra?"pickup of the "+[+s.bins>0?(+s.bins===1?"bin":"bins"):"",s.extra.replace(/^\d+ /,"")].filter(Boolean).join(" and "):"pickup of the bins";
+const msg=(s,m)=>`Hello, this is Piece of Cake Bin/Box Service. We are on the way. Please make sure there is a clear path for the ${s.tipo==="D"?"delivery of your supplies":coisas(s)}. Thank you for choosing Piece of Cake Moving & Storage.
+${s.tipo==="P"&&(!s.extra||+s.bins>0)?"\nKindly make sure the "+(s.extra&&+s.bins===1?"bin is":"bins are")+" completely empty, with no paper or trash inside. We really appreciate it!\n":""}
 Please confirm your address:
 ${s.end}
 ${faltaApto(s)?"Apt number?\n\n":""}ETA: ${m} minutes
